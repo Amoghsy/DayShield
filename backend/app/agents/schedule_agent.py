@@ -5,9 +5,9 @@ from __future__ import annotations
 from google.adk import Agent
 from google.adk.models.base_llm import BaseLlm
 
+from app.agents.llm_factory import resolve_llm
 from app.agents.prompts import SCHEDULE_AGENT_INSTRUCTION
 from app.api.schemas.analysis import ScheduleAssessment
-from app.config import get_settings
 from app.integrations.google_calendar import GoogleCalendarClient
 from app.mcp_servers.client import create_dayshield_mcp_toolset
 
@@ -50,7 +50,6 @@ def create_schedule_agent(
     use_mcp: bool = False,
 ) -> Agent:
     """Create the Schedule Agent (ADK Agent with structured ScheduleAssessment output)."""
-    settings = get_settings()
     tools: list = [get_today_schedule_context]
     if use_mcp:
         tools.append(
@@ -64,7 +63,7 @@ def create_schedule_agent(
         )
     return Agent(
         name="schedule_agent",
-        model=model or settings.gemini_model,
+        model=resolve_llm(model),
         description="Inspects today's calendar commitments, lateness, and free slots.",
         instruction=SCHEDULE_AGENT_INSTRUCTION,
         tools=tools,

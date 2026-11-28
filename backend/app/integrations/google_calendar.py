@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from googleapiclient.discovery import build
 
@@ -93,8 +94,9 @@ class GoogleCalendarClient:
 
         try:
             service = build("calendar", "v3", credentials=creds, cache_discovery=False)
-            now_utc = datetime.now(timezone.utc)
-            start_of_day = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+            tz = ZoneInfo(get_settings().user_timezone)
+            now_local = datetime.now(tz)
+            start_of_day = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
             end_of_day = start_of_day + timedelta(days=1)
 
             result = (

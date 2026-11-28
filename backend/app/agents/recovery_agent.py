@@ -5,9 +5,9 @@ from __future__ import annotations
 from google.adk import Agent
 from google.adk.models.base_llm import BaseLlm
 
+from app.agents.llm_factory import resolve_llm
 from app.agents.prompts import RECOVERY_AGENT_INSTRUCTION
 from app.api.schemas.analysis import RecoveryPlan
-from app.config import get_settings
 
 
 def create_recovery_agent(model: str | BaseLlm | None = None) -> Agent:
@@ -16,10 +16,9 @@ def create_recovery_agent(model: str | BaseLlm | None = None) -> Agent:
     Note: The Recovery Agent ONLY proposes actions. It has no write tools and
     cannot modify calendar events or send emails.
     """
-    settings = get_settings()
     return Agent(
         name="recovery_agent",
-        model=model or settings.gemini_model,
+        model=resolve_llm(model),
         description="Generates an approval-first, conflict-free recovery plan.",
         instruction=RECOVERY_AGENT_INSTRUCTION,
         tools=[],

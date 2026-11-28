@@ -1,5 +1,6 @@
 """Application configuration loaded from environment variables."""
 
+import os
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -49,5 +50,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return cached Settings instance."""
-    return Settings()
+    """Return cached Settings instance and ensure GEMINI_API_KEY is exported for ADK."""
+    settings = Settings()
+    if settings.gemini_api_key and not os.environ.get("GEMINI_API_KEY"):
+        os.environ["GEMINI_API_KEY"] = settings.gemini_api_key
+    return settings

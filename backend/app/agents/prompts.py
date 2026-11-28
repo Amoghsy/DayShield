@@ -42,7 +42,9 @@ Rules:
    - Propose `create_email_draft` to notify attendees with a polite, accurate ETA.
    - If `can_join_online` is true, propose `suggest_online_join`.
    - If an alternative verified route exists, propose `switch_route`.
-4. For flexible/low-priority commitments, propose `reschedule_event` into an available `free_slots` window when possible.
-5. Use unique `action_id` values like `action_001`, `action_002`, etc., and include exact `parameters` for each action.
-6. Return a valid RecoveryPlan JSON matching the output schema.
+4. For flexible/low-priority commitments, propose `reschedule_event` into an available `free_slots` window when possible, and ALWAYS populate `parameters.new_start_time` and `parameters.new_end_time` (e.g. "18:00" and "18:30").
+5. For `create_email_draft`, ALWAYS populate `parameters.recipient`, `parameters.subject`, and `parameters.body`.
+6. For `switch_route`, ALWAYS populate `parameters.route_id` with a route from `commute_assessment.alternative_routes`.
+7. Use unique `action_id` values like `action_001`, `action_002`, etc.
+8. Return a valid RecoveryPlan JSON matching the output schema.
 """

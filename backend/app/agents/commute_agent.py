@@ -5,9 +5,9 @@ from __future__ import annotations
 from google.adk import Agent
 from google.adk.models.base_llm import BaseLlm
 
+from app.agents.llm_factory import resolve_llm
 from app.agents.prompts import COMMUTE_AGENT_INSTRUCTION
 from app.api.schemas.analysis import CommuteAssessment
-from app.config import get_settings
 from app.integrations.osrm_client import OSRMClient
 from app.integrations.weather_client import WeatherClient
 from app.mcp_servers.client import create_dayshield_mcp_toolset
@@ -82,7 +82,6 @@ def create_commute_agent(
     use_mcp: bool = False,
 ) -> Agent:
     """Create the Commute Agent (ADK Agent with structured CommuteAssessment output)."""
-    settings = get_settings()
     tools: list = [get_commute_route_and_weather]
     if use_mcp:
         tools.append(
@@ -98,7 +97,7 @@ def create_commute_agent(
         )
     return Agent(
         name="commute_agent",
-        model=model or settings.gemini_model,
+        model=resolve_llm(model),
         description="Analyzes commute route duration, weather context, and delay risk.",
         instruction=COMMUTE_AGENT_INSTRUCTION,
         tools=tools,

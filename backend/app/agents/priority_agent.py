@@ -5,9 +5,9 @@ from __future__ import annotations
 from google.adk import Agent
 from google.adk.models.base_llm import BaseLlm
 
+from app.agents.llm_factory import resolve_llm
 from app.agents.prompts import PRIORITY_AGENT_INSTRUCTION
 from app.api.schemas.analysis import ImpactedEvent, PriorityAssessment
-from app.config import get_settings
 from app.services.priority_service import score_events
 
 
@@ -26,10 +26,9 @@ def compute_deterministic_priorities(events: list[dict]) -> list[dict]:
 
 def create_priority_agent(model: str | BaseLlm | None = None) -> Agent:
     """Create the Priority Agent (ADK Agent with structured PriorityAssessment output)."""
-    settings = get_settings()
     return Agent(
         name="priority_agent",
-        model=model or settings.gemini_model,
+        model=resolve_llm(model),
         description="Scores and ranks impacted calendar commitments using deterministic rules.",
         instruction=PRIORITY_AGENT_INSTRUCTION,
         tools=[compute_deterministic_priorities],

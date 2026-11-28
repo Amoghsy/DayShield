@@ -100,7 +100,7 @@ async def execute_and_persist_analysis(
                     event_id=proposed.event_id,
                     description=proposed.description,
                     reason=proposed.reason,
-                    parameters=proposed.parameters,
+                    parameters=proposed.parameters.model_dump(exclude_none=True),
                     data_source=data_source,
                     validation_status="valid" if outcome.valid else "rejected",
                     validation_reason=outcome.reason,

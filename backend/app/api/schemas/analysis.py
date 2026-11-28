@@ -162,6 +162,24 @@ ActionType = Literal[
 ]
 
 
+class ActionParameters(BaseModel):
+    """Typed parameters for a proposed recovery action (Gemini Developer API compatible)."""
+
+    recipient: str | None = None
+    subject: str | None = None
+    body: str | None = None
+    event_id: str | None = None
+    route_id: str | None = None
+    new_start_time: str | None = None
+    new_end_time: str | None = None
+    note: str | None = None
+
+    def get(self, key: str, default: Any = None) -> Any:
+        """Dict-style getter for compatibility with validator and executor."""
+        val = getattr(self, key, default)
+        return default if val is None else val
+
+
 class ProposedRecoveryAction(BaseModel):
     """A single proposed recovery action (never auto-executed)."""
 
@@ -170,7 +188,7 @@ class ProposedRecoveryAction(BaseModel):
     event_id: str | None = None
     description: str
     reason: str
-    parameters: dict[str, Any] = Field(default_factory=dict)
+    parameters: ActionParameters = Field(default_factory=ActionParameters)
     requires_approval: bool = True
 
 
