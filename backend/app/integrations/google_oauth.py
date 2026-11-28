@@ -18,9 +18,10 @@ from app.config import get_settings
 
 logger = logging.getLogger("dayshield.integrations.oauth")
 
-# Read-only calendar + Gmail compose (drafts only)
+# Calendar (read + approval-gated reschedule) + Gmail compose (drafts only, never send)
 GOOGLE_SCOPES = [
     "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/gmail.compose",
 ]
 

@@ -78,8 +78,8 @@ class ImpactedEvent(BaseModel):
 
     event_id: str
     title: str
-    start_time: str
-    end_time: str
+    start_time: str = ""
+    end_time: str = ""
     location: str = ""
     attendees: list[str] = Field(default_factory=list)
     has_external_attendees: bool = False
@@ -100,9 +100,9 @@ class ImpactedEvent(BaseModel):
 class FreeSlot(BaseModel):
     """An available time window on the user's calendar."""
 
-    start_time: str
-    end_time: str
-    duration_minutes: int = Field(..., ge=0)
+    start_time: str = ""
+    end_time: str = ""
+    duration_minutes: int = Field(default=0, ge=0)
 
 
 class ScheduleAssessment(BaseModel):

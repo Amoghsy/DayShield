@@ -34,6 +34,14 @@ def test_openapi_contains_all_required_endpoints():
         assert not missing, f"Missing endpoints in OpenAPI: {missing}"
 
 
+def test_html_test_console_served():
+    """Verify GET / serves the HTML test console."""
+    with TestClient(app) as client:
+        resp = client.get("/")
+        assert resp.status_code == 200
+        assert "DayShield Backend Test Console" in resp.text
+
+
 def test_agent_status_and_sse_stream(monkeypatch):
     """Verify GET /api/agents/status/{id} and SSE GET /api/agents/stream/{id}."""
     mock_llm = MockDayShieldLlm(call_log=[])

@@ -25,16 +25,21 @@ from google.adk.workflow import JoinNode, START, node
 from google.genai import types
 from pydantic import BaseModel
 
-from app.agents.commute_agent import create_commute_agent
-from app.agents.priority_agent import create_priority_agent
+from app.agents.commute_agent import create_commute_agent, get_commute_route_and_weather
+from app.agents.priority_agent import compute_deterministic_priorities, create_priority_agent
 from app.agents.recovery_agent import create_recovery_agent
-from app.agents.schedule_agent import create_schedule_agent
+from app.agents.schedule_agent import create_schedule_agent, get_today_schedule_context
 from app.api.schemas.analysis import (
+    ActionParameters,
     AnalysisResultResponse,
     AnalysisStartRequest,
     CommuteAssessment,
+    FreeSlot,
+    ImpactedEvent,
     ImpactMergeResult,
     PriorityAssessment,
+    ProposedRecoveryAction,
+    RankedEvent,
     RecoveryPlan,
     ScheduleAssessment,
 )
@@ -220,11 +225,155 @@ async def run_analysis_workflow(
             recovery_plan=recovery,
         )
     except Exception as exc:
+        err_str = str(exc)
+        if request.simulation.enabled and any(
+            code in err_str for code in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED")
+        ):
+            logger.warning(
+                "Gemini API temporarily unavailable (%s); running deterministic simulation fallback for %s",
+                err_str[:120],
+                aid,
+            )
+            return await _run_simulation_fallback(request, aid, created_at, err_str)
+
         logger.exception("Workflow execution failed for analysis_id=%s", aid)
         return AnalysisResultResponse(
             analysis_id=aid,
             status="failed",
             simulation_mode=request.simulation.enabled,
             created_at=created_at,
-            error=str(exc),
+            error=err_str,
         )
+
+
+async def _run_simulation_fallback(
+    request: AnalysisStartRequest,
+    aid: str,
+    created_at: datetime,
+    gemini_error: str,
+) -> AnalysisResultResponse:
+    """Deterministic simulation fallback when Gemini API returns 503/429 during a demo."""
+    commute_raw = await get_commute_route_and_weather(
+        request.origin.latitude,
+        request.origin.longitude,
+        request.destination.latitude,
+        request.destination.longitude,
+        simulation_enabled=True,
+        added_delay_minutes=request.simulation.added_delay_minutes,
+        weather_condition=request.simulation.weather_condition,
+    )
+    commute = CommuteAssessment(
+        status="disrupted" if commute_raw["delay_minutes"] > 0 else "on_time",
+        estimated_travel_minutes=commute_raw["estimated_travel_minutes"],
+        baseline_travel_minutes=commute_raw["baseline_travel_minutes"],
+        delay_minutes=commute_raw["delay_minutes"],
+        recommended_route=commute_raw["recommended_route"],
+        alternative_routes=commute_raw["alternative_routes"],
+        weather_context=commute_raw["weather_context"],
+        data_source="simulated",
+        confidence=0.90,
+        reasoning_summary=(
+            f"Simulated {commute_raw['delay_minutes']}-minute delay "
+            f"[Simulation Fallback — Gemini API unavailable: {gemini_error[:80]}]."
+        ),
+    )
+
+    sched_raw = get_today_schedule_context(
+        estimated_delay_minutes=commute.delay_minutes,
+        scenario=request.simulation.scenario,
+    )
+    events = [ImpactedEvent.model_validate(ev) for ev in sched_raw.get("events", [])]
+    free_slots = [FreeSlot.model_validate(s) for s in sched_raw.get("free_slots", [])]
+    schedule = ScheduleAssessment(
+        impacted_events=events,
+        free_slots=free_slots,
+        data_source=sched_raw.get("data_source", "sample"),
+        schedule_summary=f"Found {len(events)} event(s) in {sched_raw.get('data_source', 'sample')} calendar.",
+    )
+
+    scored = compute_deterministic_priorities([ev.model_dump() for ev in events])
+    ranked = [
+        RankedEvent(
+            event_id=s["event_id"],
+            title=s["title"],
+            priority_score=s["priority_score"],
+            priority=s["priority"],
+            recommended_handling=s["recommended_handling"],
+            reason=f"Deterministic scoring ({s['deterministic_factors']}).",
+        )
+        for s in scored
+    ]
+    priority = PriorityAssessment(ranked_events=ranked)
+
+    actions: list[ProposedRecoveryAction] = []
+    idx = 1
+    events_by_id = {ev.event_id: ev for ev in events}
+    for r in ranked:
+        ev = events_by_id.get(r.event_id)
+        if not ev or ev.minutes_late == 0:
+            continue
+        if ev.attendees:
+            actions.append(
+                ProposedRecoveryAction(
+                    action_id=f"action_{idx:03d}",
+                    action_type="create_email_draft",
+                    event_id=ev.event_id,
+                    description=f"Draft delay notice to {', '.join(ev.attendees)} for '{ev.title}'.",
+                    reason=f"Estimated {ev.minutes_late} minutes late.",
+                    parameters=ActionParameters(
+                        recipient=ev.attendees[0],
+                        subject=f"Running ~{ev.minutes_late} mins late for {ev.title}",
+                        body=(
+                            f"Hi,\n\nI am experiencing a ~{ev.minutes_late}-minute commute delay "
+                            f"and may arrive slightly late for {ev.title}.\n\nBest regards"
+                        ),
+                    ),
+                    requires_approval=True,
+                )
+            )
+            idx += 1
+        if ev.can_join_online:
+            actions.append(
+                ProposedRecoveryAction(
+                    action_id=f"action_{idx:03d}",
+                    action_type="suggest_online_join",
+                    event_id=ev.event_id,
+                    description=f"Join '{ev.title}' online to avoid commute delay.",
+                    reason="Meeting supports online participation.",
+                    parameters=ActionParameters(event_id=ev.event_id),
+                    requires_approval=True,
+                )
+            )
+            idx += 1
+        elif r.recommended_handling == "reschedule":
+            actions.append(
+                ProposedRecoveryAction(
+                    action_id=f"action_{idx:03d}",
+                    action_type="reschedule_event",
+                    event_id=ev.event_id,
+                    description=f"Reschedule flexible event '{ev.title}'.",
+                    reason="Low/medium priority flexible commitment.",
+                    parameters=ActionParameters(
+                        event_id=ev.event_id,
+                        new_start_time="19:30",
+                        new_end_time="20:00",
+                    ),
+                    requires_approval=True,
+                )
+            )
+            idx += 1
+
+    recovery = RecoveryPlan(
+        recovery_plan=actions,
+        summary="Simulation fallback recovery plan generated while Gemini API was overloaded.",
+    )
+    return AnalysisResultResponse(
+        analysis_id=aid,
+        status="completed",
+        simulation_mode=True,
+        created_at=created_at,
+        commute_assessment=commute,
+        schedule_assessment=schedule,
+        priority_assessment=priority,
+        recovery_plan=recovery,
+    )

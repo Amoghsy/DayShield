@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from app.api.routes.actions import router as actions_router
 from app.api.routes.agents import router as agents_router
@@ -53,6 +55,15 @@ app.include_router(actions_router)
 app.include_router(calendar_router)
 app.include_router(integrations_router)
 app.include_router(simulation_router)
+
+
+TEST_UI_PATH = Path(__file__).resolve().parent / "static" / "test_ui.html"
+
+
+@app.get("/", include_in_schema=False)
+async def test_console() -> FileResponse:
+    """Serve the built-in HTML test console for easy hackathon testing."""
+    return FileResponse(TEST_UI_PATH)
 
 
 @app.get("/health", tags=["Health"])

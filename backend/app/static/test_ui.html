@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayShield — Backend Test Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131a2e;
+      --border: #26314f;
+      --text: #e6ecff;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: #c7d2fe; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: #0d1324; color: var(--text); font-size: 0.9rem; margin-bottom: 10px;
+    }
+    button {
+      border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600;
+      cursor: pointer; font-size: 0.88rem; color: #fff; background: var(--accent);
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: var(--green); }
+    .btn-amber { background: var(--amber); color: #111; }
+    .btn-red { background: var(--red); }
+    .btn-ghost { background: #1e293b; border: 1px solid var(--border); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      background: #1e293b; color: var(--text);
+    }
+    .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
+    .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .badge.err { background: rgba(239,68,68,0.18); color: #f87171; }
+    pre {
+      background: #0a0f1d; border: 1px solid var(--border); border-radius: 6px;
+      padding: 10px; overflow-x: auto; font-size: 0.8rem; max-height: 260px; margin: 8px 0 0;
+    }
+    .action-item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px;
+      background: #0f1628;
+    }
+    .action-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .small { font-size: 0.82rem; color: var(--muted); }
+    .status-bar { padding: 8px 12px; border-radius: 6px; background: #10172b; border: 1px solid var(--border); margin-bottom: 16px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>DayShield Backend Test Console</h1>
+        <div class="sub">Multi-Agent Schedule Recovery (Google ADK + FastMCP + Approval Gate)</div>
+      </div>
+      <div class="row">
+        <span id="oauthBadge" class="badge warn">OAuth: Checking...</span>
+        <button class="btn-ghost" onclick="connectGoogle()">Connect Google</button>
+        <button class="btn-ghost" onclick="loadCalendar()">Refresh Calendar</button>
+        <a href="/docs" target="_blank"><button class="btn-ghost" type="button">Swagger /docs</button></a>
+      </div>
+    </header>
+
+    <div id="statusBar" class="status-bar">Ready. Run an analysis or simulation below.</div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Run Analysis / Simulation</h2>
+        <div class="row">
+          <div style="flex:1">
+            <label>Required Arrival (HH:MM)</label>
+            <input id="arrivalTime" value="23:30" />
+          </div>
+          <div style="flex:1">
+            <label>Departure Time (HH:MM)</label>
+            <input id="departureTime" value="23:05" />
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex:1">
+            <label>Mode</label>
+            <select id="simEnabled">
+              <option value="true" selected>Simulation Mode</option>
+              <option value="false">Live OSRM + Open-Meteo</option>
+            </select>
+          </div>
+          <div style="flex:1">
+            <label>Added Delay (mins)</label>
+            <input id="delayMins" type="number" value="25" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="runBtn" onclick="startAnalysis()">Run Analysis</button>
+          <button class="btn-amber" onclick="runSim('scenario_a')">Scenario A</button>
+          <button class="btn-amber" onclick="runSim('scenario_b')">Scenario B</button>
+          <button class="btn-amber" onclick="runSim('scenario_c')">Scenario C</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Today's Calendar Events</h2>
+        <div id="calendarBox" class="small">Click "Refresh Calendar" or loading...</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Commute &amp; Schedule Summary</h2>
+        <pre id="summaryBox">No analysis run yet.</pre>
+      </div>
+      <div class="card">
+        <h2>Priority Ranking</h2>
+        <pre id="priorityBox">No analysis run yet.</pre>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <h2>3. Recovery Plan &amp; Approval Gate</h2>
+      <div id="actionsBox" class="small">Run an analysis to see proposed recovery actions.</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin:0;">4. Audit Log</h2>
+        <button class="btn-ghost" onclick="loadAudit()">Refresh Audit</button>
+      </div>
+      <pre id="auditBox">No audit events yet.</pre>
+    </div>
+  </div>
+
+  <script>
+    let currentAnalysisId = null;
+    const approvalTokens = {};
+
+    function setStatus(msg) {
+      document.getElementById("statusBar").textContent = msg;
+    }
+
+    async function checkIntegrations() {
+      const res = await fetch("/api/integrations/status");
+      const data = await res.json();
+      const badge = document.getElementById("oauthBadge");
+      if (data.google_oauth && data.google_oauth.connected) {
+        badge.textContent = "Google OAuth: Connected";
+        badge.className = "badge ok";
+      } else {
+        badge.textContent = "Google OAuth: Disconnected (Sample)";
+        badge.className = "badge warn";
+      }
+    }
+
+    async function connectGoogle() {
+      const res = await fetch("/api/integrations/google/login");
+      const data = await res.json();
+      if (data.authorization_url) {
+        window.open(data.authorization_url, "_blank");
+        setStatus("Opened Google OAuth consent tab. Complete sign-in, then click Refresh Calendar.");
+      } else {
+        setStatus("OAuth login error: " + JSON.stringify(data));
+      }
+    }
+
+    async function loadCalendar() {
+      const box = document.getElementById("calendarBox");
+      box.textContent = "Loading...";
+      const res = await fetch("/api/calendar/today");
+      const data = await res.json();
+      const src = data.data_source || "sample";
+      const events = data.events || [];
+      if (!events.length) {
+        box.innerHTML = `<span class="badge">${src}</span> No events found for today.`;
+        return;
+      }
+      box.innerHTML = `<div style="margin-bottom:6px;"><span class="badge ${src === 'live' ? 'ok' : 'warn'}">source: ${src}</span></div>` +
+        events.map(e => `<div style="margin-bottom:6px;"><strong>${e.title}</strong><br><span class="small">${e.start_time} → ${e.end_time} | ${e.location || "No location"}</span></div>`).join("");
+    }
+
+    async function startAnalysis() {
+      setStatus("Running 4-agent ADK workflow...");
+      document.getElementById("runBtn").disabled = true;
+      try {
+        const body = {
+          required_arrival_time: document.getElementById("arrivalTime").value,
+          departure_time: document.getElementById("departureTime").value,
+          simulation: {
+            enabled: document.getElementById("simEnabled").value === "true",
+            scenario: "scenario_a",
+            added_delay_minutes: Number(document.getElementById("delayMins").value || 25),
+            weather_condition: "Moderate rain"
+          }
+        };
+        const res = await fetch("/api/analysis/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setStatus("Error: " + (data.detail || res.statusText));
+          return;
+        }
+        renderAnalysis(data);
+      } finally {
+        document.getElementById("runBtn").disabled = false;
+      }
+    }
+
+    async function runSim(scenario) {
+      setStatus(`Running simulation ${scenario}...`);
+      const res = await fetch("/api/simulation/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus("Simulation error: " + (data.detail || res.statusText));
+        return;
+      }
+      renderAnalysis(data);
+    }
+
+    async function renderAnalysis(data) {
+      currentAnalysisId = data.analysis_id;
+      setStatus(`Analysis ${currentAnalysisId} completed (simulation_mode=${data.simulation_mode}).`);
+      document.getElementById("summaryBox").textContent = JSON.stringify({
+        analysis_id: data.analysis_id,
+        commute: data.commute_assessment,
+        schedule: data.schedule_assessment
+      }, null, 2);
+      document.getElementById("priorityBox").textContent = JSON.stringify(data.priority_assessment, null, 2);
+      await loadRecovery();
+      await loadAudit();
+    }
+
+    async function loadRecovery() {
+      if (!currentAnalysisId) return;
+      const res = await fetch(`/api/recovery/${currentAnalysisId}`);
+      const data = await res.json();
+      const box = document.getElementById("actionsBox");
+      const actions = data.actions || [];
+      if (!actions.length) {
+        box.textContent = "No recovery actions proposed.";
+        return;
+      }
+      box.innerHTML = actions.map(a => {
+        const validBadge = a.validation_status === "valid"
+          ? `<span class="badge ok">valid</span>`
+          : `<span class="badge err">rejected: ${a.validation_reason}</span>`;
+        const statusBadge = `<span class="badge">${a.approval_status} / ${a.execution_status}</span>`;
+        const canApprove = a.validation_status === "valid" && a.approval_status === "pending";
+        const canExec = a.approval_status === "approved" && a.execution_status !== "executed" && approvalTokens[a.id];
+        return `
+          <div class="action-item">
+            <div class="action-header">
+              <div><strong>${a.action_type}</strong> <span class="small">(${a.id})</span></div>
+              <div>${validBadge} ${statusBadge}</div>
+            </div>
+            <div style="margin:6px 0;">${a.description}</div>
+            <div class="small">Params: <code>${JSON.stringify(a.parameters)}</code></div>
+            ${a.execution_result ? `<pre>${JSON.stringify(a.execution_result, null, 2)}</pre>` : ""}
+            <div class="row" style="margin-top:8px;">
+              <button class="btn-green" ${canApprove ? "" : "disabled"} onclick="approveAction('${a.id}')">Approve</button>
+              <button class="btn-red" ${canApprove ? "" : "disabled"} onclick="rejectAction('${a.id}')">Reject</button>
+              <button ${canExec ? "" : "disabled"} onclick="executeAction('${a.id}')">Execute Approved</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function approveAction(id) {
+      const res = await fetch(`/api/approval/${encodeURIComponent(id)}/approve`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus("Approve failed: " + (data.detail || res.statusText));
+        return;
+      }
+      approvalTokens[id] = data.approval_token;
+      setStatus(`Approved ${id}. One-time token ready — click "Execute Approved".`);
+      await loadRecovery();
+      await loadAudit();
+    }
+
+    async function rejectAction(id) {
+      const res = await fetch(`/api/approval/${encodeURIComponent(id)}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Rejected from Test Console" })
+      });
+      const data = await res.json();
+      setStatus(res.ok ? `Rejected ${id}.` : ("Reject failed: " + data.detail));
+      await loadRecovery();
+      await loadAudit();
+    }
+
+    async function executeAction(id) {
+      const token = approvalTokens[id];
+      const res = await fetch("/api/actions/execute-approved", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action_id: id, approval_token: token })
+      });
+      const data = await res.json();
+      setStatus(res.ok ? `Executed ${id}!` : ("Execute failed: " + (data.detail || res.statusText)));
+      await loadRecovery();
+      await loadAudit();
+    }
+
+    async function loadAudit() {
+      if (!currentAnalysisId) return;
+      const res = await fetch(`/api/audit/${currentAnalysisId}`);
+      const data = await res.json();
+      document.getElementById("auditBox").textContent = JSON.stringify(data.audit_logs, null, 2);
+    }
+
+    checkIntegrations();
+    loadCalendar();
+  </script>
+</body>
+</html>

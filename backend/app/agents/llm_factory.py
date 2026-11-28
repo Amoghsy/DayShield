@@ -19,9 +19,9 @@ def resolve_llm(model: str | BaseLlm | None = None) -> BaseLlm:
     return Gemini(
         model=model_name,
         retry_options=types.HttpRetryOptions(
-            attempts=5,
-            initial_delay=1.0,
-            max_delay=10.0,
+            attempts=2,
+            initial_delay=0.5,
+            max_delay=2.0,
             exp_base=2.0,
             http_status_codes=[429, 500, 502, 503, 504],
         ),

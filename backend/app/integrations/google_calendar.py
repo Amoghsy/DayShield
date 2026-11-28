@@ -167,6 +167,16 @@ class GoogleCalendarClient:
                 "note": "Google OAuth not connected; simulated reschedule recorded.",
             }
 
+        tz = ZoneInfo(get_settings().user_timezone)
+        if "T" not in new_start_iso and len(new_start_iso) >= 5:
+            today = datetime.now(tz).date()
+            hh, mm = (int(x) for x in new_start_iso[:5].split(":"))
+            new_start_iso = datetime(today.year, today.month, today.day, hh, mm, tzinfo=tz).isoformat()
+        if "T" not in new_end_iso and len(new_end_iso) >= 5:
+            today = datetime.now(tz).date()
+            hh, mm = (int(x) for x in new_end_iso[:5].split(":"))
+            new_end_iso = datetime(today.year, today.month, today.day, hh, mm, tzinfo=tz).isoformat()
+
         service = build("calendar", "v3", credentials=creds, cache_discovery=False)
         updated = (
             service.events()
