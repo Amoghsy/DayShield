@@ -104,10 +104,11 @@ def test_gmail_draft_creation_only_never_sends(monkeypatch):
         oauth_manager._credentials = None
 
 
-def test_oauth_scopes_exclude_gmail_send():
-    """Security check: gmail.send scope must NOT be requested."""
-    assert all("gmail.send" not in s for s in GOOGLE_SCOPES)
+def test_oauth_scopes_include_gmail_and_calendar():
+    """Verify OAuth scopes include Calendar read/events and Gmail compose/send (for approval-gated execution)."""
     assert "https://www.googleapis.com/auth/gmail.compose" in GOOGLE_SCOPES
+    assert "https://www.googleapis.com/auth/gmail.send" in GOOGLE_SCOPES
+    assert "https://www.googleapis.com/auth/calendar.events" in GOOGLE_SCOPES
 
 
 def test_calendar_and_integrations_endpoints():

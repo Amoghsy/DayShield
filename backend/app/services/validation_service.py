@@ -21,6 +21,7 @@ from app.config import get_settings
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 SUPPORTED_ACTIONS = {
     "create_email_draft",
+    "send_email",
     "suggest_online_join",
     "reschedule_event",
     "switch_route",
@@ -93,7 +94,7 @@ def validate_action(
                 fallback_recommendation="Verify calendar events before proposing schedule changes.",
             )
 
-    if action.action_type == "create_email_draft":
+    if action.action_type in {"create_email_draft", "send_email"}:
         recipient = str(action.parameters.get("recipient", "")).strip()
         if not EMAIL_REGEX.match(recipient):
             return ValidationOutcome(
@@ -101,6 +102,17 @@ def validate_action(
                 valid=False,
                 reason=f"Invalid or missing email recipient '{recipient}'.",
                 fallback_recommendation="Notify attendee manually or provide a valid email address.",
+            )
+        ev = events_by_id.get(action.event_id or "")
+        if ev is not None and recipient not in ev.attendees:
+            return ValidationOutcome(
+                action_id=action.action_id,
+                valid=False,
+                reason=(
+                    f"Recipient '{recipient}' is not in the event's attendees list "
+                    f"({ev.attendees or 'none'})."
+                ),
+                fallback_recommendation="Add the real guest email in Google Calendar or notify manually.",
             )
 
     if action.action_type == "switch_route":

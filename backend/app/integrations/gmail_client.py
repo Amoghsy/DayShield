@@ -52,3 +52,39 @@ class GmailDraftClient:
             "recipient": recipient,
             "subject": subject,
         }
+
+    def send_email(self, recipient: str, subject: str, body: str) -> dict[str, Any]:
+        """Send an email via Gmail API v1 (ONLY called after explicit user approval)."""
+        creds = oauth_manager.get_credentials()
+        if creds is None:
+            return {
+                "ok": True,
+                "mode": "simulated",
+                "sent": False,
+                "message_id": "sim_msg_001",
+                "recipient": recipient,
+                "subject": subject,
+                "note": "Google OAuth not connected; simulated send recorded.",
+            }
+
+        message = EmailMessage()
+        message["To"] = recipient
+        message["Subject"] = subject
+        message.set_content(body)
+        encoded = base64.urlsafe_b64encode(message.as_bytes()).decode("utf-8")
+
+        service = build("gmail", "v1", credentials=creds, cache_discovery=False)
+        sent_msg = (
+            service.users()
+            .messages()
+            .send(userId="me", body={"raw": encoded})
+            .execute()
+        )
+        return {
+            "ok": True,
+            "mode": "live",
+            "sent": True,
+            "message_id": sent_msg.get("id"),
+            "recipient": recipient,
+            "subject": subject,
+        }

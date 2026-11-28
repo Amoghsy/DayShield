@@ -316,9 +316,9 @@ async def _run_simulation_fallback(
             actions.append(
                 ProposedRecoveryAction(
                     action_id=f"action_{idx:03d}",
-                    action_type="create_email_draft",
+                    action_type="send_email",
                     event_id=ev.event_id,
-                    description=f"Draft delay notice to {', '.join(ev.attendees)} for '{ev.title}'.",
+                    description=f"Send delay notice email to {', '.join(ev.attendees)} for '{ev.title}'.",
                     reason=f"Estimated {ev.minutes_late} minutes late.",
                     parameters=ActionParameters(
                         recipient=ev.attendees[0],

@@ -112,6 +112,12 @@ def execute_approved_action(
             subject=str(params.get("subject", "Commute Delay Notice")),
             body=str(params.get("body", action.description)),
         )
+    elif action.action_type == "send_email":
+        result = GmailDraftClient().send_email(
+            recipient=str(params.get("recipient", "")),
+            subject=str(params.get("subject", "Commute Delay Notice")),
+            body=str(params.get("body", action.description)),
+        )
     elif action.action_type == "reschedule_event":
         result = GoogleCalendarClient().reschedule_event(
             event_id=str(action.event_id or ""),
