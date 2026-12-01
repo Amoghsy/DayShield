@@ -566,3 +566,133 @@ def test_demo_ics_download_and_rfc5545_structure():
         assert text.count("END:VEVENT") == 5
         assert "UID:dayshield-demo-lecture-001@dayshield.local" in text
 
+
+def test_online_meeting_multi_attendee_validation_and_free_slots():
+    """Verify multi-attendee email validation and free-slot computation for online meetings."""
+    from datetime import date
+    from zoneinfo import ZoneInfo
+    from app.api.schemas.analysis import (
+        ActionParameters,
+        ImpactedEvent,
+        ProposedRecoveryAction,
+        ScheduleAssessment,
+    )
+    from app.integrations.google_calendar import _compute_free_slots
+    from app.services.validation_service import validate_action
+
+    tz = ZoneInfo("Asia/Kolkata")
+    events = [
+        {
+            "event_id": "on_1",
+            "title": "Online Sprint Planning",
+            "start_time": "2026-12-02T09:00:00+05:30",
+            "end_time": "2026-12-02T10:00:00+05:30",
+        },
+        {
+            "event_id": "on_2",
+            "title": "Online Architecture Review",
+            "start_time": "2026-12-02T11:00:00+05:30",
+            "end_time": "2026-12-02T12:00:00+05:30",
+        },
+    ]
+    slots = _compute_free_slots(events, date(2026, 12, 2), tz)
+    assert any(s["start_time"] == "10:00" and s["end_time"] == "11:00" for s in slots)
+
+    sched = ScheduleAssessment(
+        impacted_events=[
+            ImpactedEvent(
+                event_id="on_1",
+                title="Online Sprint Planning",
+                start_time="09:00",
+                end_time="10:00",
+                attendees=["alice.mentor@example.com", "bob.teammate@example.com"],
+                is_online=True,
+                can_join_online=True,
+                minutes_late=20,
+            )
+        ],
+        data_source="live",
+        schedule_summary="1 online meeting",
+    )
+    multi_email = ProposedRecoveryAction(
+        action_id="a_multi",
+        action_type="send_email",
+        event_id="on_1",
+        description="Notify all attendees of delay",
+        reason="Delayed by 20 minutes",
+        parameters=ActionParameters(
+            recipient="alice.mentor@example.com, bob.teammate@example.com",
+            subject="Running 20 minutes late",
+            body="Hi all, I will be delayed by 20 minutes.",
+        ),
+    )
+    outcome = validate_action(multi_email, None, sched, None)
+    assert outcome.valid is True
+
+
+def test_online_demo_ics_download():
+    """Verify GET /api/calendar/online-demo-ics returns valid RFC 5545 calendar with attendees."""
+    with TestClient(app) as client:
+        resp = client.get("/api/calendar/online-demo-ics")
+        assert resp.status_code == 200
+        text = resp.text
+        assert "BEGIN:VCALENDAR" in text
+        assert text.count("BEGIN:VEVENT") == 3
+        assert "ATTENDEE;CN=Catmog" in text
+        assert "mailto:catmog98931@gmail.com" in text
+        assert "mailto:amoghsys891@gmail.com" in text
+
+
+def test_ensure_online_meeting_recovery_actions_proposes_email_and_reschedule():
+    """Verify delayed online meetings automatically get send_email (all attendees) + reschedule_event."""
+    from app.agents.workflow import _ensure_online_meeting_recovery_actions
+    from app.api.schemas.analysis import (
+        FreeSlot,
+        ImpactedEvent,
+        PriorityAssessment,
+        RankedEvent,
+        RecoveryPlan,
+        ScheduleAssessment,
+    )
+
+    sched = ScheduleAssessment(
+        impacted_events=[
+            ImpactedEvent(
+                event_id="on_1",
+                title="Online Sprint Planning",
+                start_time="02:30",
+                end_time="03:30",
+                attendees=["catmog98931@gmail.com", "amoghsys891@gmail.com"],
+                is_online=True,
+                can_join_online=True,
+                event_category="internal_meeting",
+                minutes_late=20,
+            )
+        ],
+        free_slots=[FreeSlot(start_time="09:00", end_time="11:00", duration_minutes=120)],
+        data_source="live",
+        schedule_summary="1 online meeting",
+    )
+    prio = PriorityAssessment(
+        ranked_events=[
+            RankedEvent(
+                event_id="on_1",
+                title="Online Sprint Planning",
+                priority_score=75,
+                priority="high",
+                recommended_handling="reschedule",
+                reason="Online internal meeting delayed",
+            )
+        ]
+    )
+    plan = _ensure_online_meeting_recovery_actions(sched, prio, RecoveryPlan(recovery_plan=[], summary="Base"))
+    assert plan is not None
+    types = [a.action_type for a in plan.recovery_plan]
+    assert "send_email" in types
+    assert "reschedule_event" in types
+    email_act = next(a for a in plan.recovery_plan if a.action_type == "send_email")
+    assert email_act.parameters.recipient == "catmog98931@gmail.com, amoghsys891@gmail.com"
+    resched_act = next(a for a in plan.recovery_plan if a.action_type == "reschedule_event")
+    assert resched_act.parameters.new_start_time == "09:00"
+    assert resched_act.parameters.new_end_time == "10:00"
+

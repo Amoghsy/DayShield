@@ -87,7 +87,7 @@ async def merge_impact_assessments(ctx: Context) -> dict[str, Any]:
     # Propagate commute delay into impacted events if schedule didn't have exact delay yet
     updated_events = []
     for ev in schedule.impacted_events:
-        if not ev.is_online and ev.minutes_late == 0 and commute.delay_minutes > 0:
+        if ev.minutes_late == 0 and commute.delay_minutes > 0:
             ev = ev.model_copy(update={"minutes_late": commute.delay_minutes})
         updated_events.append(ev)
 
@@ -153,6 +153,86 @@ def _build_initial_prompt(request: AnalysisStartRequest) -> str:
     )
 
 
+def _ensure_online_meeting_recovery_actions(
+    schedule: ScheduleAssessment | None,
+    priority: PriorityAssessment | None,
+    recovery: RecoveryPlan | None,
+) -> RecoveryPlan | None:
+    """Guarantee delayed reschedulable online meetings get attendee-notify + free-slot reschedule proposals."""
+    if not schedule or not recovery:
+        return recovery
+
+    actions = list(recovery.recovery_plan)
+    ranked_by_id = {r.event_id: r for r in (priority.ranked_events if priority else [])}
+    existing_pairs = {(a.action_type, a.event_id) for a in actions}
+    next_idx = len(actions) + 1
+
+    # Pick first free slot >= 30 mins (default 09:00-10:00 if free_slots list is empty)
+    slot_start, slot_end = "09:00", "10:00"
+    for s in schedule.free_slots:
+        if s.duration_minutes >= 30 and s.start_time and s.end_time:
+            slot_start = s.start_time[:5]
+            # Cap rescheduled window to 60 minutes max if slot is very long
+            sh, sm = map(int, slot_start.split(":"))
+            eh, em = map(int, s.end_time[:5].split(":"))
+            if (eh * 60 + em) - (sh * 60 + sm) > 60:
+                end_total = sh * 60 + sm + 60
+                slot_end = f"{end_total // 60:02d}:{end_total % 60:02d}"
+            else:
+                slot_end = s.end_time[:5]
+            break
+
+    for ev in schedule.impacted_events:
+        if not ev.is_online or ev.minutes_late <= 0:
+            continue
+        if ev.attendees and ("send_email", ev.event_id) not in existing_pairs:
+            actions.append(
+                ProposedRecoveryAction(
+                    action_id=f"action_{next_idx:03d}",
+                    action_type="send_email",
+                    event_id=ev.event_id,
+                    description=f"Notify all attendees ({', '.join(ev.attendees)}) of {ev.minutes_late}m delay for '{ev.title}'.",
+                    reason=f"Online meeting delayed by {ev.minutes_late} minutes.",
+                    parameters=ActionParameters(
+                        recipient=", ".join(ev.attendees),
+                        subject=f"Running ~{ev.minutes_late} mins late for {ev.title}",
+                        body=(
+                            f"Hi all,\n\nI am running about {ev.minutes_late} minutes late for "
+                            f"{ev.title}. Let's reschedule to an open slot or I will join as soon as I'm set.\n\nBest regards"
+                        ),
+                    ),
+                    requires_approval=True,
+                )
+            )
+            existing_pairs.add(("send_email", ev.event_id))
+            next_idx += 1
+
+        ranked = ranked_by_id.get(ev.event_id)
+        is_protected = bool(
+            ranked and (ranked.priority == "critical" or ranked.recommended_handling == "protect")
+        ) or ev.event_category in ("examination", "interview", "client_meeting")
+        if not is_protected and ("reschedule_event", ev.event_id) not in existing_pairs:
+            actions.append(
+                ProposedRecoveryAction(
+                    action_id=f"action_{next_idx:03d}",
+                    action_type="reschedule_event",
+                    event_id=ev.event_id,
+                    description=f"Reschedule '{ev.title}' to available free slot {slot_start}-{slot_end}.",
+                    reason=f"Online meeting delayed by {ev.minutes_late}m; free calendar slot {slot_start}-{slot_end} is available.",
+                    parameters=ActionParameters(
+                        event_id=ev.event_id,
+                        new_start_time=slot_start,
+                        new_end_time=slot_end,
+                    ),
+                    requires_approval=True,
+                )
+            )
+            existing_pairs.add(("reschedule_event", ev.event_id))
+            next_idx += 1
+
+    return recovery.model_copy(update={"recovery_plan": actions})
+
+
 async def run_analysis_workflow(
     request: AnalysisStartRequest,
     *,
@@ -213,6 +293,7 @@ async def run_analysis_workflow(
         schedule = _coerce_model(state.get("schedule_assessment"), ScheduleAssessment)
         priority = _coerce_model(state.get("priority_assessment"), PriorityAssessment)
         recovery = _coerce_model(state.get("recovery_plan"), RecoveryPlan)
+        recovery = _ensure_online_meeting_recovery_actions(schedule, priority, recovery)
 
         return AnalysisResultResponse(
             analysis_id=aid,
@@ -367,6 +448,7 @@ async def _run_simulation_fallback(
         recovery_plan=actions,
         summary="Simulation fallback recovery plan generated while Gemini API was overloaded.",
     )
+    recovery = _ensure_online_meeting_recovery_actions(schedule, priority, recovery)
     return AnalysisResultResponse(
         analysis_id=aid,
         status="completed",

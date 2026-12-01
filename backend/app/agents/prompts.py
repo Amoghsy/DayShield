@@ -43,8 +43,11 @@ Rules:
    - The expected impact on the next event and whether leaving earlier is still feasible.
    - Alternative route comparisons ONLY when `commute_assessment.alternative_routes` supports them (never claim an alternative route is faster without evidence).
    - Expected recovery benefit and any remaining risk.
-4. Whenever an impacted event has a non-empty `attendees` list, ALWAYS propose `send_email` (with `requires_approval: true`) using the exact email from `event.attendees` (NEVER invent placeholder emails like `client@example.com`).
-   - Also propose a `send_whatsapp` action (with `requires_approval: true`) with a concise delay-notification message in `parameters.body` when a physical commitment is delayed, leaving `parameters.recipient` empty if no phone number is known so the user can supply it in the UI.
+4. Whenever an impacted event has a non-empty `attendees` list, ALWAYS propose `send_email` (with `requires_approval: true`) to ALL attendees from `event.attendees` (join multiple emails with `, ` in `parameters.recipient`, NEVER invent placeholder emails like `client@example.com`).
+   - Also propose a `send_whatsapp` action (with `requires_approval: true`) with a concise delay-notification message in `parameters.body` when a commitment (in-person or online) is delayed, leaving `parameters.recipient` empty if no phone number is known so the user can supply it in the UI.
+   - For delayed online meetings (`is_online: true` or `can_join_online: true`), ALWAYS propose BOTH:
+     (a) `send_email` (and `send_whatsapp` if helpful) to notify all attendees of the delay (with `requires_approval: true`), AND
+     (b) `reschedule_event` into an available `free_slots` window (if not `critical`/`protect`, with `requires_approval: true` and `parameters.new_start_time` / `parameters.new_end_time`).
    - For protected/critical commitments (`examination`, `interview`, `client_meeting`), do NOT propose `reschedule_event`; instead propose `send_email`, `send_whatsapp`, `suggest_online_join` (if `can_join_online` is true), or `switch_route`.
 5. For flexible/low-priority commitments, propose `reschedule_event` into an available `free_slots` window without creating another conflict, and ALWAYS populate `parameters.new_start_time` and `parameters.new_end_time` (e.g. "18:00" and "18:30").
 6. For `send_email` or `create_email_draft`, ALWAYS populate `parameters.recipient`, `parameters.subject`, and `parameters.body`.

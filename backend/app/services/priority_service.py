@@ -83,6 +83,8 @@ def score_event(
     # Determine recommended handling
     if event.minutes_late == 0:
         handling: Literal["protect", "join_online", "reschedule", "monitor"] = "monitor"
+    elif event.is_online and event.event_category not in ("examination", "interview", "client_meeting"):
+        handling = "reschedule"
     elif priority == "critical":
         handling = "join_online" if event.can_join_online else "protect"
     elif priority == "high":

@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.integrations.google_oauth import oauth_manager
 
 logger = logging.getLogger("dayshield.integrations.calendar")
+_EVENT_CALENDAR_MAP: dict[str, str] = {}
 
 
 def _sample_today_events(scenario: str = "scenario_a") -> dict[str, Any]:
@@ -83,6 +84,64 @@ def _sample_today_events(scenario: str = "scenario_a") -> dict[str, Any]:
     }
 
 
+def _compute_free_slots(
+    events: list[dict[str, Any]],
+    target_date: Any,
+    tz: ZoneInfo,
+) -> list[dict[str, Any]]:
+    """Compute free >= 30-minute time slots within working hours for `target_date`."""
+    settings = get_settings()
+    work_start = datetime(
+        target_date.year, target_date.month, target_date.day, settings.work_hours_start, 0, tzinfo=tz
+    )
+    work_end = datetime(
+        target_date.year, target_date.month, target_date.day, settings.work_hours_end, 0, tzinfo=tz
+    )
+    busy: list[tuple[datetime, datetime]] = []
+    for ev in events:
+        try:
+            st = datetime.fromisoformat(str(ev.get("start_time", "")).replace("Z", "+00:00"))
+            et = datetime.fromisoformat(str(ev.get("end_time", "")).replace("Z", "+00:00"))
+            if st.tzinfo is None:
+                st = st.replace(tzinfo=tz)
+            if et.tzinfo is None:
+                et = et.replace(tzinfo=tz)
+            st, et = st.astimezone(tz), et.astimezone(tz)
+            if et > work_start and st < work_end:
+                busy.append((max(st, work_start), min(et, work_end)))
+        except ValueError:
+            continue
+
+    busy.sort(key=lambda pair: pair[0])
+    slots: list[dict[str, Any]] = []
+    cursor = work_start
+    for st, et in busy:
+        if st > cursor:
+            mins = int((st - cursor).total_seconds() // 60)
+            if mins >= 30:
+                slots.append(
+                    {
+                        "start_time": cursor.strftime("%H:%M"),
+                        "end_time": st.strftime("%H:%M"),
+                        "duration_minutes": mins,
+                    }
+                )
+        if et > cursor:
+            cursor = et
+
+    if work_end > cursor:
+        mins = int((work_end - cursor).total_seconds() // 60)
+        if mins >= 30:
+            slots.append(
+                {
+                    "start_time": cursor.strftime("%H:%M"),
+                    "end_time": work_end.strftime("%H:%M"),
+                    "duration_minutes": mins,
+                }
+            )
+    return slots
+
+
 class GoogleCalendarClient:
     """Wrapper around Google Calendar API v3 with safe sample fallback."""
 
@@ -144,6 +203,7 @@ class GoogleCalendarClient:
                             continue
                         if eid:
                             seen_ids.add(eid)
+                            _EVENT_CALENDAR_MAP[eid] = cal_id
                         items.append(item)
                 except Exception as cal_exc:
                     logger.warning("Failed listing events for calendar '%s': %s", cal_id, cal_exc)
@@ -161,7 +221,14 @@ class GoogleCalendarClient:
                     for a in item.get("attendees", [])
                     if a.get("email") and not a.get("self", False)
                 ]
-                has_hangout = bool(item.get("hangoutLink") or item.get("conferenceData"))
+                loc_lower = (item.get("location") or "").lower()
+                desc_lower = (item.get("description") or "").lower()
+                has_hangout = bool(
+                    item.get("hangoutLink")
+                    or item.get("conferenceData")
+                    or any(k in loc_lower for k in ("online", "google meet", "zoom", "teams"))
+                    or any(k in desc_lower for k in ("meet.google.com", "zoom.us"))
+                )
                 title_lower = (item.get("summary") or "").lower()
                 if "exam" in title_lower or "viva" in title_lower:
                     category = "examination"
@@ -169,7 +236,7 @@ class GoogleCalendarClient:
                     category = "interview"
                 elif "client" in title_lower or "review" in title_lower:
                     category = "client_meeting"
-                elif "sync" in title_lower or "standup" in title_lower or "internal" in title_lower:
+                elif "sync" in title_lower or "standup" in title_lower or "internal" in title_lower or "sprint" in title_lower:
                     category = "internal_meeting"
                 else:
                     category = "other"
@@ -184,11 +251,13 @@ class GoogleCalendarClient:
                         "location": item.get("location", ""),
                         "attendees": attendees,
                         "has_external_attendees": len(attendees) > 0,
-                        "is_online": has_hangout and not bool(item.get("location")),
+                        "is_online": has_hangout and (not bool(item.get("location")) or any(k in loc_lower for k in ("online", "google meet", "zoom", "teams"))),
                         "can_join_online": has_hangout,
                         "event_category": category,
                     }
                 )
+
+            free_slots = _compute_free_slots(events, start_of_day.date(), tz)
 
             return {
                 "data_source": "live",
@@ -196,7 +265,7 @@ class GoogleCalendarClient:
                 "date": start_of_day.date().isoformat(),
                 "timezone": get_settings().user_timezone,
                 "events": events,
-                "free_slots": [],
+                "free_slots": free_slots,
             }
         except Exception as exc:
             logger.warning("Google Calendar API call failed, falling back to sample: %s", exc)
@@ -233,21 +302,53 @@ class GoogleCalendarClient:
             new_end_iso = datetime(today.year, today.month, today.day, hh, mm, tzinfo=tz).isoformat()
 
         service = build("calendar", "v3", credentials=creds, cache_discovery=False)
-        updated = (
-            service.events()
-            .patch(
-                calendarId="primary",
-                eventId=event_id,
-                body={
-                    "start": {"dateTime": new_start_iso},
-                    "end": {"dateTime": new_end_iso},
-                },
-            )
-            .execute()
-        )
+        patch_body = {
+            "start": {"dateTime": new_start_iso},
+            "end": {"dateTime": new_end_iso},
+        }
+        candidate_cals: list[str] = []
+        mapped_cal = _EVENT_CALENDAR_MAP.get(event_id)
+        if mapped_cal:
+            candidate_cals.append(mapped_cal)
+        if "primary" not in candidate_cals:
+            candidate_cals.append("primary")
+        try:
+            cal_list = service.calendarList().list().execute()
+            for c in cal_list.get("items", []):
+                cid = c.get("id")
+                if cid and cid not in candidate_cals:
+                    candidate_cals.append(cid)
+        except Exception:
+            pass
+
+        updated = None
+        last_err: Exception | None = None
+        for cid in candidate_cals:
+            try:
+                updated = (
+                    service.events()
+                    .patch(calendarId=cid, eventId=event_id, body=patch_body)
+                    .execute()
+                )
+                break
+            except Exception as exc:
+                last_err = exc
+                continue
+
+        if updated is None:
+            logger.warning("Google Calendar reschedule_event failed for %s: %s", event_id, last_err)
+            return {
+                "ok": False,
+                "mode": "live",
+                "status": "failed",
+                "event_id": event_id,
+                "error": str(last_err or "Event not found in connected Google Calendars"),
+            }
+
         return {
             "ok": True,
             "mode": "live",
+            "status": "rescheduled",
             "event_id": updated.get("id", event_id),
             "html_link": updated.get("htmlLink"),
         }

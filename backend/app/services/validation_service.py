@@ -54,12 +54,20 @@ def _parse_hour(time_str: str) -> int | None:
         return None
 
 
+def _extract_hhmm(time_str: str) -> str:
+    """Extract 'HH:MM' from 'HH:MM' or an ISO datetime string."""
+    if not time_str:
+        return ""
+    part = time_str.split("T", 1)[1] if "T" in time_str else time_str
+    return part[:5] if len(part) >= 5 and ":" in part[:5] else ""
+
+
 def _times_overlap(start_a: str, end_a: str, start_b: str, end_b: str) -> bool:
     """Check simple HH:MM overlap between two windows."""
-    if len(start_a) < 5 or len(end_a) < 5 or len(start_b) < 5 or len(end_b) < 5:
+    sa, ea = _extract_hhmm(start_a), _extract_hhmm(end_a)
+    sb, eb = _extract_hhmm(start_b), _extract_hhmm(end_b)
+    if not (sa and ea and sb and eb):
         return False
-    sa, ea = start_a[-5:], end_a[-5:]
-    sb, eb = start_b[-5:], end_b[-5:]
     return sa < eb and sb < ea
 
 
@@ -96,25 +104,28 @@ def validate_action(
             )
 
     if action.action_type in {"create_email_draft", "send_email"}:
-        recipient = str(action.parameters.get("recipient", "")).strip()
-        if not EMAIL_REGEX.match(recipient):
+        raw_recipient = str(action.parameters.get("recipient", "")).strip()
+        recipients = [r.strip() for r in raw_recipient.split(",") if r.strip()]
+        if not recipients or any(not EMAIL_REGEX.match(r) for r in recipients):
             return ValidationOutcome(
                 action_id=action.action_id,
                 valid=False,
-                reason=f"Invalid or missing email recipient '{recipient}'.",
+                reason=f"Invalid or missing email recipient '{raw_recipient}'.",
                 fallback_recommendation="Notify attendee manually or provide a valid email address.",
             )
         ev = events_by_id.get(action.event_id or "")
-        if ev is not None and recipient not in ev.attendees:
-            return ValidationOutcome(
-                action_id=action.action_id,
-                valid=False,
-                reason=(
-                    f"Recipient '{recipient}' is not in the event's attendees list "
-                    f"({ev.attendees or 'none'})."
-                ),
-                fallback_recommendation="Add the real guest email in Google Calendar or notify manually.",
-            )
+        if ev is not None:
+            missing = [r for r in recipients if r not in ev.attendees]
+            if missing:
+                return ValidationOutcome(
+                    action_id=action.action_id,
+                    valid=False,
+                    reason=(
+                        f"Recipient(s) {missing} not in the event's attendees list "
+                        f"({ev.attendees or 'none'})."
+                    ),
+                    fallback_recommendation="Add the real guest email in Google Calendar or notify manually.",
+                )
 
     if action.action_type == "switch_route":
         route_id = str(action.parameters.get("route_id", "")).strip()
