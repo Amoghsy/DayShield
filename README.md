@@ -2,7 +2,7 @@
 
 **Detected Project Type:** AI/ML & Multi-Agent System, Web Application, Developer Tool (Git CLI & Hooks)
 
-DayShield operates as a headless AI/ML and Multi-Agent System web application, built upon FastAPI, Uvicorn, Google ADK, and Google GenAI, also serving as a Developer Tool with Git CLI & hooks capabilities. Its API orchestrates specialized agents, including commute, priority, recovery, and schedule agents, which manage diverse operations across modules such as actions, analysis, calendar, integrations, and simulation. For multi-channel communication, it integrates FastMCP, providing tools like calendar, email, and routing, complemented by a dedicated CLI tool and robust observability features.
+DayShield is a headless AI/ML and Multi-Agent System web application, built with FastAPI, Uvicorn, Google ADK, and Google GenAI, also serving as a Developer Tool with Git CLI & hooks capabilities. Its API orchestrates specialized agents, including commute, priority, recovery, and schedule agents, which manage diverse operations across modules such as actions, analysis, calendar, integrations, observability, and simulation. The system further provides a CLI tool and utilizes CI, while leveraging FastMCP for multi-channel communication capabilities across calendar, email, routing, and weather.
 
 ## AI Agents & Deterministic Safety
 
@@ -14,7 +14,7 @@ DayShield operates as a headless AI/ML and Multi-Agent System web application, b
 ## Web Application & API
 
 - **Backend Stack:** fastapi, uvicorn[standard], google-adk, google-genai, pydantic, pydantic-settings, httpx, sqlalchemy, fastmcp, mcp
-- **API Modules:** `actions`, `agents`, `analysis`, `approval`, `assistant`, `calendar`, `integrations`, `location`, `observability`, `preferences`, `simulation`, `weather`
+- **API Modules:** `actions`, `agents`, `analysis`, `approval`, `assistant`, `calendar`, `chatbot`, `integrations`, `location`, `observability`, `preferences`, `simulation`, `weather`
 - **Interactive Consoles:** Test Console (`/`), Swagger UI (`/docs`), and Real-Time SSE Observability (`/observability`).
 
 ### Quick Start (Backend)
