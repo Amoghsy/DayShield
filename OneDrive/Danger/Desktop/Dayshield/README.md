@@ -16,6 +16,9 @@ Extracted from Stitch project **DayShield 3D Interface Integration** (`projects/
 ## Build & Run
 
 ```bash
+
+
+##build all
 npm install
 npm run dev
 npm run build
