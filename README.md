@@ -2,7 +2,7 @@
 
 **Detected Project Type:** AI/ML & Multi-Agent System, Web Application, Developer Tool (Git CLI & Hooks)
 
-DayShield is a headless AI/ML and Multi-Agent System web application built with FastAPI, Uvicorn, Google ADK, and Google GenAI. Its API orchestrates specialized agents, including commute, priority, recovery, and schedule agents, managing operations across modules like actions, analysis, calendar, and simulation. The system also integrates FastMCP for multi-channel communication tools such as calendar and email, and features a dedicated CLI along with robust observability.
+DayShield operates as a headless AI/ML and Multi-Agent System web application, built upon FastAPI, Uvicorn, Google ADK, and Google GenAI, also serving as a Developer Tool with Git CLI & hooks capabilities. Its API orchestrates specialized agents, including commute, priority, recovery, and schedule agents, which manage diverse operations across modules such as actions, analysis, calendar, integrations, and simulation. For multi-channel communication, it integrates FastMCP, providing tools like calendar, email, and routing, complemented by a dedicated CLI tool and robust observability features.
 
 ## AI Agents & Deterministic Safety
 
