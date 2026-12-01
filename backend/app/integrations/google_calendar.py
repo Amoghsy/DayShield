@@ -121,6 +121,18 @@ class GoogleCalendarClient:
                     if a.get("email") and not a.get("self", False)
                 ]
                 has_hangout = bool(item.get("hangoutLink") or item.get("conferenceData"))
+                title_lower = (item.get("summary") or "").lower()
+                if "exam" in title_lower or "viva" in title_lower:
+                    category = "examination"
+                elif "interview" in title_lower:
+                    category = "interview"
+                elif "client" in title_lower or "review" in title_lower:
+                    category = "client_meeting"
+                elif "sync" in title_lower or "standup" in title_lower or "internal" in title_lower:
+                    category = "internal_meeting"
+                else:
+                    category = "other"
+
                 events.append(
                     {
                         "event_id": item.get("id", ""),
@@ -132,7 +144,7 @@ class GoogleCalendarClient:
                         "has_external_attendees": len(attendees) > 0,
                         "is_online": has_hangout and not bool(item.get("location")),
                         "can_join_online": has_hangout,
-                        "event_category": "other",
+                        "event_category": category,
                     }
                 )
 

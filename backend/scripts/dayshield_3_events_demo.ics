@@ -1,0 +1,34 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//DayShield//Live 3-Event Test//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:dayshield-live3-01@dayshield.local
+DTSTAMP:20261201T095500Z
+DTSTART:20261201T101000Z
+DTEND:20261201T104000Z
+SUMMARY:Client Project Review
+LOCATION:MSRIT Innovation Lab
+DESCRIPTION:3:40 PM - 4:10 PM IST | External client meeting (triggers send_email to catmog98931@gmail.com).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-live3-02@dayshield.local
+DTSTAMP:20261201T095500Z
+DTSTART:20261201T110000Z
+DTEND:20261201T114500Z
+SUMMARY:Internal Sprint Sync
+LOCATION:Campus Cafe
+DESCRIPTION:4:30 PM - 5:15 PM IST | Flexible internal meeting (triggers reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-live3-03@dayshield.local
+DTSTAMP:20261201T095500Z
+DTSTART:20261201T120000Z
+DTEND:20261201T124500Z
+SUMMARY:Final Lab Examination
+LOCATION:MSRIT Main Block\, Room 204
+DESCRIPTION:5:30 PM - 6:15 PM IST | Critical in-person commitment (protected).
+END:VEVENT
+END:VCALENDAR

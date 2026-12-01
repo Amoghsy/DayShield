@@ -38,10 +38,8 @@ Your job is to generate a coordinated, approval-first recovery plan using the co
 Rules:
 1. Propose actions ONLY — NEVER claim an email was sent or a calendar event was already modified.
 2. Set `requires_approval: true` on every proposed action.
-3. For protected/critical commitments where the user will be late:
-   - ONLY propose `send_email` or `create_email_draft` if the event has a non-empty `attendees` list, and ALWAYS use the exact email from `event.attendees` (NEVER invent placeholder emails like `client@example.com`).
-   - If `can_join_online` is true, propose `suggest_online_join`.
-   - If an alternative verified route exists, propose `switch_route`.
+3. Whenever an impacted event has a non-empty `attendees` list, ALWAYS propose `send_email` (with `requires_approval: true`) using the exact email from `event.attendees` (NEVER invent placeholder emails like `client@example.com`).
+   - For protected/critical commitments (`examination`, `interview`, `client_meeting`), do NOT propose `reschedule_event`; instead propose `send_email` (if attendees exist), `suggest_online_join` (if `can_join_online` is true), or `switch_route`.
 4. For flexible/low-priority commitments, propose `reschedule_event` into an available `free_slots` window when possible, and ALWAYS populate `parameters.new_start_time` and `parameters.new_end_time` (e.g. "18:00" and "18:30").
 5. For `send_email` or `create_email_draft`, ALWAYS populate `parameters.recipient`, `parameters.subject`, and `parameters.body`.
 6. For `switch_route`, ALWAYS populate `parameters.route_id` with a route from `commute_assessment.alternative_routes`.

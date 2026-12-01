@@ -92,35 +92,19 @@
 
     <div class="grid">
       <div class="card">
-        <h2>1. Run Analysis / Simulation</h2>
+        <h2>1. Run Live Analysis (OSRM + Open-Meteo + Google Calendar)</h2>
         <div class="row">
           <div style="flex:1">
             <label>Required Arrival (HH:MM)</label>
-            <input id="arrivalTime" value="23:30" />
+            <input id="arrivalTime" value="15:30" />
           </div>
           <div style="flex:1">
             <label>Departure Time (HH:MM)</label>
-            <input id="departureTime" value="23:05" />
+            <input id="departureTime" value="15:15" />
           </div>
         </div>
         <div class="row">
-          <div style="flex:1">
-            <label>Mode</label>
-            <select id="simEnabled">
-              <option value="true" selected>Simulation Mode</option>
-              <option value="false">Live OSRM + Open-Meteo</option>
-            </select>
-          </div>
-          <div style="flex:1">
-            <label>Added Delay (mins)</label>
-            <input id="delayMins" type="number" value="25" />
-          </div>
-        </div>
-        <div class="row">
-          <button id="runBtn" onclick="startAnalysis()">Run Analysis</button>
-          <button class="btn-amber" onclick="runSim('scenario_a')">Scenario A</button>
-          <button class="btn-amber" onclick="runSim('scenario_b')">Scenario B</button>
-          <button class="btn-amber" onclick="runSim('scenario_c')">Scenario C</button>
+          <button id="runBtn" onclick="startAnalysis()">Run Live Analysis</button>
         </div>
       </div>
 
@@ -210,10 +194,10 @@
           required_arrival_time: document.getElementById("arrivalTime").value,
           departure_time: document.getElementById("departureTime").value,
           simulation: {
-            enabled: document.getElementById("simEnabled").value === "true",
+            enabled: false,
             scenario: "scenario_a",
-            added_delay_minutes: Number(document.getElementById("delayMins").value || 25),
-            weather_condition: "Moderate rain"
+            added_delay_minutes: 0,
+            weather_condition: "Clear sky"
           }
         };
         const res = await fetch("/api/analysis/start", {
@@ -339,6 +323,14 @@
       const data = await res.json();
       document.getElementById("auditBox").textContent = JSON.stringify(data.audit_logs, null, 2);
     }
+
+    (function initCurrentTimes() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const arr = new Date(now.getTime() + 15 * 60000);
+      document.getElementById("departureTime").value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      document.getElementById("arrivalTime").value = `${pad(arr.getHours())}:${pad(arr.getMinutes())}`;
+    })();
 
     checkIntegrations();
     loadCalendar();
