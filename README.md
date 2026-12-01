@@ -1,34 +1,51 @@
 # DayShield
 
-DayShield is a real-time disruption response desk. Its simulated stream demonstrates commute, schedule, priority, and recovery agents while keeping every proposed change behind an explicit approval.
+**Detected Project Type:** AI/ML & Multi-Agent System, Web Application, Developer Tool (Git CLI & Hooks)
 
-## Run the dashboard
+DayShield is an approval-first, multi-agent schedule recovery platform powered by **Google ADK**, **FastAPI**, **FastMCP**, and **SQLite/SQLAlchemy**. It detects commute and schedule disruptions across full-day itineraries, scores commitment priorities deterministically, and enforces an HMAC-signed approval gate before any external action.
 
-```sh
-npm install
-npm run dev
+## AI Agents & Deterministic Safety
+
+- **Model:** Configurable Gemini model (`GEMINI_MODEL`, default `gemini-2.5-flash`) with automatic retry & simulation fallback.
+- **Agents:** `commute_agent`, `priority_agent`, `recovery_agent`, `schedule_agent` orchestrated via `google.adk.Workflow`.
+- **MCP Tools:** `calendar`, `email`, `routing`, `weather` via FastMCP.
+- **Evaluation & Safety:** Deterministic 0–100 priority scoring, pre-approval validation rules, and single-use HMAC-SHA256 approval tokens.
+
+## Web Application & API
+
+- **Backend Stack:** fastapi, uvicorn[standard], google-adk, google-genai, pydantic, pydantic-settings, httpx, sqlalchemy, fastmcp, mcp
+- **API Modules:** `actions`, `agents`, `analysis`, `approval`, `calendar`, `integrations`, `observability`, `simulation`
+- **Interactive Consoles:** Test Console (`/`), Swagger UI (`/docs`), and Real-Time SSE Observability (`/observability`).
+
+### Quick Start (Backend)
+```powershell
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload
 ```
 
-The dashboard starts in simulated mode and runs entirely in the browser. No calendar, email, or route change is sent from the simulation. Use **Trigger disruption** for the standard traffic scenario, or the adjacent scenario menu for a closure with no safe fix. **Reset demo** restores the sample day.
+## Developer Tool: wHACKiest Commit Assistant
 
-## Connect a live service
+Located in `wHackiestCommitAssistant/` — an interactive Git `pre-commit` + `prepare-commit-msg` hook that classifies staged changes into the 9 wHACKiest categories (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`).
 
-Set `VITE_USE_MOCK=false` before starting Vite to use the live API instead of the local mock stream. Optionally set `VITE_API_BASE_URL` to the API origin; an empty value uses the current origin. The live stream reconnects with backoff if the connection drops.
+```powershell
+cd wHackiestCommitAssistant
+.\scripts\install.ps1 -Repo ..
+pytest -v
+```
 
-The browser expects these API contracts:
+## CI/CD & Automation
 
-| Request | Expected behavior |
-| --- | --- |
-| `GET /api/events` | Returns an array of today's calendar events using the fields in `src/types.ts`. |
-| `GET /api/stream` | Server-Sent Events, with named events `events_loaded`, `disruption_detected`, `agent_started`, `agent_output`, `plan_ready`, `action_approved`, `action_executed`, `action_failed`, `log_entry`, and `reset`. Each `data:` field is JSON. |
-| `POST /api/sim/trigger` | Accepts `{ "scenario": "commute" | "no-safe-fix" }` and publishes resulting events on the stream. |
-| `POST /api/sim/reset` | Resets the demo and publishes `reset` plus a refreshed `events_loaded` event. |
-| `POST /api/actions/:id/approve` or `/reject` | Accepts a user's explicit decision; publishes `action_approved` then `action_executed` or `action_failed` for approval. Rejection should publish `action_rejected` (an extension used by this UI). |
-| `PUT /api/mode` | Accepts `{ "mode": "live" | "simulated" }`. |
+- **Test & Deploy:** `.github/workflows/ci-cd.yml` runs `pytest -v` on every push/PR to `main` and triggers Render deployment.
+- **Auto-README:** `.github/workflows/auto-readme.yml` inspects repository changes and keeps this README synchronized.
 
-## API assumptions
+## Testing
 
-- SSE event names carry the event payload; payloads may include a matching `type` field. Action acknowledgements and outcomes arrive on the stream, not as optimistic calendar updates.
-- `action_rejected` is an additional stream event so the UI can distinguish rejection from a pending or failed action.
-- A successful email approval creates a draft only; it must never send the email. Emit a `log_entry` for `email.create_draft` after the draft exists.
-- The demo calendar has four sample events and uses plain text for titles, locations, and message previews.
+```powershell
+cd backend && pytest -v
+cd wHackiestCommitAssistant && pytest -v
+```
+
+<!-- DAYSHIELD_CUSTOM_START -->
+Add custom project notes here — preserved automatically by the Auto-README workflow.
+<!-- DAYSHIELD_CUSTOM_END -->
