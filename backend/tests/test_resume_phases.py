@@ -696,3 +696,106 @@ def test_ensure_online_meeting_recovery_actions_proposes_email_and_reschedule():
     assert resched_act.parameters.new_start_time == "09:00"
     assert resched_act.parameters.new_end_time == "10:00"
 
+
+def test_voice_chatbot_schedule_qa_and_approval_gated_execution(monkeypatch):
+    """Verify POST /api/chatbot/message answers day-plan Q&A and enforces approval before executing."""
+    from datetime import datetime, timezone
+    from app.api.schemas.analysis import (
+        ActionParameters,
+        AnalysisResultResponse,
+        CommuteAssessment,
+        ImpactedEvent,
+        PriorityAssessment,
+        ProposedRecoveryAction,
+        RankedEvent,
+        RecoveryPlan,
+        ScheduleAssessment,
+    )
+
+    monkeypatch.setenv("WHATSAPP_TEST_MODE", "true")
+    monkeypatch.setattr("app.services.chatbot_service.get_settings", lambda: type("S", (), {"user_timezone": "Asia/Kolkata", "gemini_api_key": "", "gemini_model": "gemini-2.5-flash"})())
+
+    wa_action = ProposedRecoveryAction(
+        action_id="wa_chat_1",
+        action_type="send_whatsapp",
+        event_id="evt_1",
+        description="Send WhatsApp delay update",
+        reason="Delayed",
+        parameters=ActionParameters(recipient="", body="Running 15 mins late."),
+        requires_approval=True,
+    )
+
+    async def _fake_wf(request, analysis_id=None, **kwargs):
+        return AnalysisResultResponse(
+            analysis_id=analysis_id or "chat_test",
+            status="completed",
+            simulation_mode=True,
+            created_at=datetime.now(timezone.utc),
+            commute_assessment=CommuteAssessment(
+                status="disrupted",
+                estimated_travel_minutes=45,
+                baseline_travel_minutes=25,
+                delay_minutes=20,
+                recommended_route="r1",
+                weather_context="Clear",
+                data_source="simulated",
+                confidence=0.9,
+                reasoning_summary="20m delay",
+            ),
+            schedule_assessment=ScheduleAssessment(
+                impacted_events=[
+                    ImpactedEvent(
+                        event_id="evt_1",
+                        title="Client Review",
+                        start_time="09:00",
+                        end_time="10:00",
+                        minutes_late=20,
+                    )
+                ],
+                data_source="sample",
+                schedule_summary="1 event",
+            ),
+            priority_assessment=PriorityAssessment(
+                ranked_events=[
+                    RankedEvent(
+                        event_id="evt_1",
+                        title="Client Review",
+                        priority_score=90,
+                        priority="critical",
+                        recommended_handling="protect",
+                        reason="Critical",
+                    )
+                ]
+            ),
+            recovery_plan=RecoveryPlan(recovery_plan=[wa_action], summary="Notify via WhatsApp"),
+        )
+
+    monkeypatch.setattr("app.api.routes.analysis.run_analysis_workflow", _fake_wf)
+
+    with TestClient(app) as client:
+        # 1. Schedule Q&A
+        qa = client.post("/api/chatbot/message", json={"message": "What are my events today and how will it affect my whole day?"})
+        assert qa.status_code == 200
+        assert "event" in qa.json()["reply"].lower()
+
+        # 2. Start analysis with pending WhatsApp action
+        start = client.post("/api/analysis/start", json={"simulation": {"enabled": True}})
+        assert start.status_code == 200
+        aid = start.json()["analysis_id"]
+
+        # 3. Asking to send without approval must NOT execute
+        unapproved = client.post("/api/chatbot/message", json={"message": "send whatsapp", "analysis_id": aid})
+        assert unapproved.status_code == 200
+        assert unapproved.json()["executed_results"] == []
+        assert "approval" in unapproved.json()["reply"].lower()
+
+        # 4. Explicit approve + send with phone number executes in WhatsApp Test mode
+        approved = client.post(
+            "/api/chatbot/message",
+            json={"message": "approve and send whatsapp to +919876543210", "analysis_id": aid},
+        )
+        assert approved.status_code == 200
+        data = approved.json()
+        assert len(data["executed_results"]) == 1
+        assert data["executed_results"][0]["result"]["status"] in ("sent_test_mode", "sent")
+

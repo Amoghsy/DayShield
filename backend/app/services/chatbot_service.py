@@ -1,0 +1,275 @@
+"""Context-aware voice chatbot service for DayShield (Schedule Q&A + approval-gated actions)."""
+
+from __future__ import annotations
+
+import base64
+import logging
+import os
+import re
+from datetime import datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database.models import Analysis, RecoveryAction
+from app.integrations.google_calendar import GoogleCalendarClient
+from app.services.approval_service import approve_action
+from app.services.execution_service import execute_approved_action
+
+logger = logging.getLogger("dayshield.chatbot")
+
+PHONE_RE = re.compile(r"\+?\d{10,15}")
+
+
+class ChatMessageRequest(BaseModel):
+    """User message (from voice STT or text) to the DayShield assistant."""
+
+    message: str = Field(..., min_length=1, max_length=2000)
+    analysis_id: str | None = None
+    date: str | None = None
+    approval_tokens: dict[str, str] = Field(default_factory=dict)
+
+
+class TranscribeRequest(BaseModel):
+    """Base64-encoded browser audio recording for Gemini STT fallback."""
+
+    audio_base64: str = Field(..., min_length=4)
+    mime_type: str = "audio/webm"
+
+
+async def transcribe_audio(req: TranscribeRequest) -> dict[str, Any]:
+    """Transcribe browser MediaRecorder audio using Gemini multimodal input."""
+    settings = get_settings()
+    api_key = settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "")
+    if not api_key:
+        return {"ok": False, "error": "GEMINI_API_KEY is not configured for server-side voice transcription."}
+    try:
+        from google import genai
+        from google.genai import types
+
+        audio_bytes = base64.b64decode(req.audio_base64)
+        client = genai.Client(api_key=api_key)
+        resp = client.models.generate_content(
+            model=settings.gemini_model,
+            contents=[
+                types.Part.from_bytes(data=audio_bytes, mime_type=req.mime_type),
+                "Transcribe the user's spoken request into plain text only. Do not add commentary.",
+            ],
+        )
+        transcript = (resp.text or "").strip()
+        return {"ok": bool(transcript), "transcript": transcript}
+    except Exception as exc:
+        logger.warning("Gemini audio transcription failed: %s", exc)
+        return {"ok": False, "error": f"Transcription failed: {exc}"}
+
+
+def _format_events_summary(events: list[dict[str, Any]], free_slots: list[dict[str, Any]], source: str) -> str:
+    if not events:
+        return f"You have no events scheduled ({source} calendar)."
+    lines = []
+    for ev in events[:8]:
+        st = str(ev.get("start_time", ""))
+        hhmm = st.split("T", 1)[1][:5] if "T" in st else st
+        loc = ev.get("location") or ("Online" if ev.get("is_online") else "No location")
+        lines.append(f"{hhmm} {ev.get('title', 'Event')} ({loc})")
+    slot_str = (
+        ", ".join(f"{s.get('start_time')}-{s.get('end_time')}" for s in free_slots[:4])
+        if free_slots
+        else "none detected"
+    )
+    return (
+        f"You have {len(events)} event(s) ({source} calendar): "
+        + "; ".join(lines)
+        + f". Available free slots: {slot_str}."
+    )
+
+
+async def _llm_schedule_answer(
+    user_message: str,
+    context_text: str,
+) -> str | None:
+    """Use Gemini to answer open-ended schedule/impact questions when configured."""
+    settings = get_settings()
+    api_key = settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "")
+    if not api_key:
+        return None
+    try:
+        from google import genai
+
+        client = genai.Client(api_key=api_key)
+        prompt = (
+            "You are DayShield, a concise voice-enabled personal assistant. "
+            "Answer in 2-4 clear, spoken-friendly sentences based ONLY on the context below. "
+            "Never invent events, weather, or claim an email/WhatsApp/reschedule was executed unless stated.\n\n"
+            f"Context:\n{context_text}\n\nUser question: {user_message}"
+        )
+        resp = client.models.generate_content(
+            model=settings.gemini_model,
+            contents=prompt,
+        )
+        text = (resp.text or "").strip()
+        return text or None
+    except Exception as exc:
+        logger.warning("Gemini chatbot answer failed, using deterministic fallback: %s", exc)
+        return None
+
+
+async def handle_chat_message(db: Session, req: ChatMessageRequest) -> dict[str, Any]:
+    """Process a voice/text user query with calendar context and approval-gated action control."""
+    settings = get_settings()
+    tz = ZoneInfo(settings.user_timezone)
+    now_ist = datetime.now(tz)
+    target_date = req.date or now_ist.date().isoformat()
+    msg_lower = req.message.lower().strip()
+
+    cal_res = GoogleCalendarClient().get_today_events(target_date=target_date, days=2)
+    events = cal_res.get("events", [])
+    free_slots = cal_res.get("free_slots", [])
+    cal_source = cal_res.get("data_source", "sample")
+
+    analysis: Analysis | None = None
+    actions: list[RecoveryAction] = []
+    if req.analysis_id:
+        analysis = db.query(Analysis).filter(Analysis.id == req.analysis_id).first()
+        if analysis:
+            actions = (
+                db.query(RecoveryAction)
+                .filter(RecoveryAction.analysis_id == req.analysis_id)
+                .order_by(RecoveryAction.created_at.asc())
+                .all()
+            )
+
+    issued_tokens: dict[str, str] = {}
+    executed_results: list[dict[str, Any]] = []
+
+    # Check explicit user commands for approval or execution of agent-proposed actions
+    wants_approve = any(k in msg_lower for k in ("approve", "confirm"))
+    wants_execute = any(k in msg_lower for k in ("send", "execute", "reschedule", "run approved"))
+    target_type: str | None = None
+    if "whatsapp" in msg_lower:
+        target_type = "send_whatsapp"
+    elif "email" in msg_lower or "mail" in msg_lower:
+        target_type = "send_email"
+    elif "reschedule" in msg_lower or "move" in msg_lower:
+        target_type = "reschedule_event"
+
+    if target_type and actions:
+        matching = [
+            a for a in actions
+            if a.action_type == target_type
+            or (target_type == "send_email" and a.action_type == "create_email_draft")
+        ]
+        if not matching:
+            return {
+                "reply": f"There is no proposed {target_type} action in the current analysis. Run an analysis first.",
+                "intent": target_type,
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": {},
+                "executed_results": [],
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
+
+        act = matching[0]
+        phone_match = PHONE_RE.search(req.message)
+        recipient_override = phone_match.group(0) if (phone_match and act.action_type == "send_whatsapp") else None
+
+        # Approve if requested and still pending
+        token = req.approval_tokens.get(act.id)
+        if wants_approve and act.approval_status == "pending":
+            if act.action_type == "send_whatsapp" and not recipient_override and not (act.parameters or {}).get("recipient"):
+                return {
+                    "reply": "Please include a recipient phone number (for example, +919876543210) or enter it in the Approval Center before approving WhatsApp.",
+                    "intent": "send_whatsapp",
+                    "data_sources": {"calendar": cal_source},
+                    "issued_tokens": {},
+                    "executed_results": [],
+                    "proposed_actions": [_serialize_action(a) for a in actions],
+                }
+            app_res = approve_action(db, act.id, recipient=recipient_override)
+            token = app_res["approval_token"]
+            issued_tokens[act.id] = token
+            db.refresh(act)
+
+        # Execute ONLY if already approved AND we have a token AND user asked to send/execute
+        if wants_execute and act.approval_status == "approved" and token and act.execution_status != "executed":
+            exec_res = await execute_approved_action(
+                db,
+                action_record_id=act.id,
+                approval_token=token,
+            )
+            executed_results.append(exec_res)
+            db.refresh(act)
+            status_word = (exec_res.get("result") or {}).get("status") or exec_res.get("execution_status")
+            return {
+                "reply": f"Done. Executed {act.action_type} ({status_word}).",
+                "intent": target_type,
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": issued_tokens,
+                "executed_results": executed_results,
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
+
+        if act.approval_status == "pending":
+            return {
+                "reply": (
+                    f"I found a proposed {act.action_type} action: {act.description}. "
+                    "It requires your explicit approval first. Say 'approve' or click Approve in the Approval Center."
+                ),
+                "intent": target_type,
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": issued_tokens,
+                "executed_results": [],
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
+
+        if issued_tokens:
+            return {
+                "reply": f"Approved {act.action_type}. Say 'execute' or click Execute Approved to run it.",
+                "intent": target_type,
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": issued_tokens,
+                "executed_results": [],
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
+
+    # Schedule / full-day impact Q&A
+    summary_text = _format_events_summary(events, free_slots, cal_source)
+    plan_summary = ""
+    if analysis and analysis.recovery_plan:
+        plan_summary = f" Latest recovery plan: {analysis.recovery_plan.get('summary', '')}"
+    context_text = (
+        f"Current IST time: {now_ist.strftime('%Y-%m-%d %H:%M')}. "
+        f"{summary_text}{plan_summary} "
+        f"Pending/approved proposals: {len(actions)}."
+    )
+
+    intent = "impact_analysis" if any(k in msg_lower for k in ("affect", "impact", "whole day", "plan", "delay")) else "schedule_qa"
+    llm_reply = await _llm_schedule_answer(req.message, context_text)
+    reply = llm_reply or (
+        f"{summary_text}"
+        + (f" {plan_summary}" if plan_summary else " Run Live Analysis or Controlled Simulation to evaluate commute impact and recovery options.")
+    )
+
+    return {
+        "reply": reply,
+        "intent": intent,
+        "data_sources": {"calendar": cal_source},
+        "issued_tokens": issued_tokens,
+        "executed_results": executed_results,
+        "proposed_actions": [_serialize_action(a) for a in actions],
+    }
+
+
+def _serialize_action(a: RecoveryAction) -> dict[str, Any]:
+    return {
+        "id": a.id,
+        "action_type": a.action_type,
+        "description": a.description,
+        "validation_status": a.validation_status,
+        "approval_status": a.approval_status,
+        "execution_status": a.execution_status,
+        "parameters": a.parameters or {},
+    }

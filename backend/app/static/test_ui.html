@@ -234,6 +234,34 @@
         </table>
       </div>
     </div>
+
+    <!-- G. VOICE ASSISTANT CHATBOT -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0;">G. Voice Assistant Chatbot (Events, Whole-Day Plan &amp; Approved Actions)</h2>
+        <div class="row">
+          <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text);">
+            <input id="ttsEnabled" type="checkbox" checked style="width:auto; margin:0;" /> Speak Replies (TTS)
+          </label>
+          <button type="button" onclick="stopSpeaking()">Stop Voice</button>
+        </div>
+      </div>
+      <div id="chatLog" class="item-box" style="max-height:240px; overflow-y:auto; background:var(--alt);">
+        <div class="small">Ask by voice or text about today's events, whole-day impact, or approved emails/WhatsApp/reschedules.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" onclick="sendQuickChat('What are my events today and free slots?')">Today's Events</button>
+        <button type="button" onclick="sendQuickChat('How will a delay affect my whole day plan?')">Whole-Day Impact</button>
+        <button type="button" onclick="sendQuickChat('Send approved email')">Send Approved Email</button>
+        <button type="button" onclick="sendQuickChat('Execute approved reschedule')">Reschedule Approved</button>
+      </div>
+      <div class="row">
+        <input id="chatInput" placeholder="Ask about today's schedule, delays, or say 'approve and send email'..." style="flex:1; margin:0;" onkeydown="if(event.key==='Enter') sendChatMessage();" />
+        <button id="micBtn" type="button" class="amber" onclick="toggleVoiceInput()">Speak (Mic)</button>
+        <button type="button" class="primary" onclick="sendChatMessage()">Send</button>
+      </div>
+      <div id="voiceStatus" class="small" style="margin-top:6px;">Voice input: ready (click Speak to talk).</div>
+    </div>
   </div>
 
   <script>
@@ -675,6 +703,172 @@
           <td><span class="badge">${esc(l.event_type)}</span></td>
           <td class="small"><code>${esc(JSON.stringify(l.details))}</code></td>
         </tr>`).join("") || `<tr><td colspan="4" class="small">No audit records yet.</td></tr>`;
+    }
+
+    let recognition = null;
+    let listening = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let forceRecorder = false;
+
+    function appendChat(role, text) {
+      const log = document.getElementById("chatLog");
+      const isUser = role === "user";
+      const bubble = document.createElement("div");
+      bubble.className = "item-box";
+      bubble.style.marginBottom = "6px";
+      bubble.style.background = isUser ? "#eff6ff" : "#ffffff";
+      bubble.innerHTML = `<strong class="small">${isUser ? "You" : "DayShield"}:</strong> <span>${esc(text)}</span>`;
+      log.appendChild(bubble);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function speakReply(text) {
+      if (!document.getElementById("ttsEnabled")?.checked || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "en-IN";
+        utter.rate = 1.02;
+        window.speechSynthesis.speak(utter);
+      } catch (_) {}
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+
+    async function startMediaRecorderFallback() {
+      const vs = document.getElementById("voiceStatus");
+      const btn = document.getElementById("micBtn");
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        vs.textContent = "Microphone recording unavailable in this browser; please type below.";
+        return;
+      }
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+        mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          btn.textContent = "Speak (Mic)";
+          vs.textContent = "Transcribing audio via DayShield backend...";
+          try {
+            const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+            const reader = new FileReader();
+            reader.onloadend = async () => {
+              const b64 = String(reader.result || "").split(",")[1] || "";
+              const res = await apiFetch("/api/chatbot/transcribe", {
+                method: "POST",
+                body: JSON.stringify({ audio_base64: b64, mime_type: blob.type || "audio/webm" }),
+              });
+              if (res.ok && res.transcript) {
+                document.getElementById("chatInput").value = res.transcript;
+                vs.textContent = "Transcribed! Sending...";
+                await sendChatMessage();
+                vs.textContent = "Voice input: ready (click Speak to talk).";
+              } else {
+                vs.textContent = res.error || "Could not transcribe audio; please type below.";
+              }
+            };
+            reader.readAsDataURL(blob);
+          } catch (err) {
+            vs.textContent = `Transcription error: ${err.message}`;
+          }
+        };
+        mediaRecorder.start();
+        btn.textContent = "Recording... (Click to Stop & Send)";
+        vs.textContent = "Recording via microphone fallback... click again when done.";
+      } catch (err) {
+        vs.textContent = `Microphone access denied (${err.message}). Please type below.`;
+      }
+    }
+
+    function toggleVoiceInput() {
+      const vs = document.getElementById("voiceStatus");
+      const btn = document.getElementById("micBtn");
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR || forceRecorder) {
+        startMediaRecorderFallback();
+        return;
+      }
+      if (listening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = "en-IN";
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        listening = true;
+        btn.textContent = "Listening... (Click to Stop)";
+        vs.textContent = "Listening for your voice command...";
+      };
+      recognition.onresult = ev => {
+        const transcript = Array.from(ev.results).map(r => r[0].transcript).join("");
+        document.getElementById("chatInput").value = transcript;
+        if (ev.results[ev.results.length - 1].isFinal) {
+          sendChatMessage();
+        }
+      };
+      recognition.onerror = err => {
+        if (err.error === "network" || err.error === "service-not-allowed") {
+          forceRecorder = true;
+          listening = false;
+          vs.textContent = "Browser speech service unavailable (network); switching to microphone recorder...";
+          startMediaRecorderFallback();
+          return;
+        }
+        vs.textContent = `Voice error: ${err.error}. You can type your message instead.`;
+      };
+      recognition.onend = () => {
+        listening = false;
+        if (!mediaRecorder || mediaRecorder.state !== "recording") {
+          btn.textContent = "Speak (Mic)";
+        }
+      };
+      recognition.start();
+    }
+
+    function sendQuickChat(text) {
+      document.getElementById("chatInput").value = text;
+      sendChatMessage();
+    }
+
+    async function sendChatMessage() {
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      appendChat("user", text);
+      try {
+        const res = await apiFetch("/api/chatbot/message", {
+          method: "POST",
+          body: JSON.stringify({
+            message: text,
+            analysis_id: state.analysisId,
+            date: document.getElementById("calDate").value,
+            approval_tokens: state.tokens,
+          }),
+        });
+        if (res.issued_tokens) {
+          Object.assign(state.tokens, res.issued_tokens);
+        }
+        appendChat("assistant", res.reply);
+        speakReply(res.reply);
+        if ((res.issued_tokens && Object.keys(res.issued_tokens).length) || (res.executed_results && res.executed_results.length)) {
+          await Promise.all([refreshRecovery(), refreshAudit(), loadCalendar()]);
+        }
+      } catch (err) {
+        appendChat("assistant", `Error: ${err.message}`);
+      }
     }
 
     renderLocationTag();
