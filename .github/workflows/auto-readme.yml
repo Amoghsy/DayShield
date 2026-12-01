@@ -1,0 +1,46 @@
+name: Auto-Generate README
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - ".github/workflows/auto-readme.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    name: Analyze Repo & Update README
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate updated README.md
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+        run: python .github/scripts/generate_readme.py --repo .
+
+      - name: Commit and push README if changed
+        run: |
+          if git diff --quiet README.md; then
+            echo "No README changes detected."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "scribble: auto-update README [skip ci]"
+          git push
