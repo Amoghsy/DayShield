@@ -285,6 +285,7 @@ def test_calendar_today_with_date_param():
 
 def test_assistant_detect_and_dispatch_approval_gate(monkeypatch):
     """Verify /api/assistant/detect returns dynamic scenarios/drafts and /dispatch requires approval."""
+    monkeypatch.setenv("WHATSAPP_TEST_MODE", "true")
     with TestClient(app) as client:
         detect = client.post(
             "/api/assistant/detect",
@@ -334,6 +335,7 @@ def test_assistant_detect_and_dispatch_approval_gate(monkeypatch):
 
 def test_approval_recipient_override_binds_to_token(monkeypatch):
     """Verify POST /api/approval/{id}/approve accepts a recipient override and binds the HMAC token."""
+    monkeypatch.setenv("WHATSAPP_TEST_MODE", "true")
     from datetime import datetime, timezone
     from app.api.schemas.analysis import (
         ActionParameters,

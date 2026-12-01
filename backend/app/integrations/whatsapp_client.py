@@ -8,19 +8,23 @@ from typing import Any
 
 import httpx
 
-
-def _is_test_mode() -> bool:
-    return os.getenv("WHATSAPP_TEST_MODE", "true").strip().lower() in {"1", "true", "yes", "on"}
+from app.config import get_settings
 
 
 class WhatsAppClient:
     """Send WhatsApp notifications using Test API mode or Meta Cloud API."""
 
     def __init__(self) -> None:
-        self.test_mode = _is_test_mode()
-        self.access_token = os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
-        self.phone_number_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
-        self.api_version = os.getenv("WHATSAPP_API_VERSION", "v20.0").strip() or "v20.0"
+        settings = get_settings()
+        env_test = os.getenv("WHATSAPP_TEST_MODE")
+        self.test_mode = (
+            env_test.strip().lower() in {"1", "true", "yes", "on"}
+            if env_test is not None
+            else settings.whatsapp_test_mode
+        )
+        self.access_token = (os.getenv("WHATSAPP_ACCESS_TOKEN") or settings.whatsapp_access_token).strip()
+        self.phone_number_id = (os.getenv("WHATSAPP_PHONE_NUMBER_ID") or settings.whatsapp_phone_number_id).strip()
+        self.api_version = (os.getenv("WHATSAPP_API_VERSION") or settings.whatsapp_api_version or "v20.0").strip()
 
     @staticmethod
     def build_wa_me_link(recipient: str, message_body: str) -> str:
@@ -36,7 +40,7 @@ class WhatsAppClient:
         clean_recipient = recipient.strip()
         wa_me_link = self.build_wa_me_link(clean_recipient, message_body)
 
-        if self.test_mode or not (self.access_token and self.phone_number_id):
+        if self.test_mode:
             return {
                 "ok": True,
                 "mode": "test",
@@ -45,6 +49,16 @@ class WhatsAppClient:
                 "message_body": message_body,
                 "wa_me_link": wa_me_link,
                 "note": "WhatsApp Test API mode active; no live message was sent.",
+            }
+
+        if not (self.access_token and self.phone_number_id):
+            return {
+                "ok": False,
+                "mode": "live",
+                "status": "not_configured",
+                "recipient": clean_recipient,
+                "error": "WHATSAPP_TEST_MODE is false, but WHATSAPP_ACCESS_TOKEN or WHATSAPP_PHONE_NUMBER_ID is missing in .env.",
+                "wa_me_link": wa_me_link,
             }
 
         url = f"https://graph.facebook.com/{self.api_version}/{self.phone_number_id}/messages"

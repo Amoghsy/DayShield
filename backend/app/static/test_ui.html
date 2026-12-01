@@ -598,9 +598,10 @@
                 </div>`
               : "";
             const execRes = a.execution_result || null;
+            const execOk = execRes && execRes.ok !== false;
             const execHtml = a.execution_status === "executed" && execRes
-              ? `<div class="item-box" style="margin-top:8px; background:var(--green-bg); border-color:#a7f3d0;">
-                  <div class="small"><strong>Executed:</strong> <span class="badge ok">${esc(execRes.status || execRes.mode || "done")}</span> ${esc(execRes.note || execRes.message || "")}</div>
+              ? `<div class="item-box" style="margin-top:8px; background:${execOk ? "var(--green-bg)" : "var(--red-bg)"}; border-color:${execOk ? "#a7f3d0" : "#fecaca"};">
+                  <div class="small"><strong>Executed:</strong> <span class="badge ${execOk ? "ok" : "err"}">${esc(execRes.status || execRes.mode || "done")}</span> ${esc(execRes.error || execRes.note || execRes.message || "")}</div>
                   ${execRes.wa_me_link ? `<div style="margin-top:6px;"><a href="${esc(execRes.wa_me_link)}" target="_blank" style="text-decoration:none;"><button type="button" class="green">Open in WhatsApp (wa.me)</button></a></div>` : ""}
                 </div>`
               : "";
