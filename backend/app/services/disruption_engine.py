@@ -106,8 +106,8 @@ async def evaluate_realtime_context(req: RealtimeContextRequest) -> dict[str, An
         }
     )
 
-    # 2. Calendar context (today / target_date)
-    cal_res = GoogleCalendarClient().get_today_events(target_date=target_date)
+    # 2. Calendar context (today + next day so late-night runs see tomorrow's morning events)
+    cal_res = GoogleCalendarClient().get_today_events(target_date=target_date, days=2)
     events = cal_res.get("events", [])
     cal_source = cal_res.get("data_source", "sample")
     evidence_sources.append(

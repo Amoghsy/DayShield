@@ -90,8 +90,9 @@ class GoogleCalendarClient:
         self,
         scenario: str = "scenario_a",
         target_date: str | None = None,
+        days: int = 1,
     ) -> dict[str, Any]:
-        """Fetch events for `target_date` (YYYY-MM-DD, default today) from Google Calendar if connected."""
+        """Fetch events for `target_date` (YYYY-MM-DD, default today) across calendars."""
         creds = oauth_manager.get_credentials()
         if creds is None:
             res = _sample_today_events(scenario=scenario)
@@ -107,20 +108,50 @@ class GoogleCalendarClient:
             else:
                 now_local = datetime.now(tz)
                 start_of_day = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
-            end_of_day = start_of_day + timedelta(days=1)
+            end_of_day = start_of_day + timedelta(days=max(1, min(days, 7)))
 
-            result = (
-                service.events()
-                .list(
-                    calendarId="primary",
-                    timeMin=start_of_day.isoformat(),
-                    timeMax=end_of_day.isoformat(),
-                    singleEvents=True,
-                    orderBy="startTime",
-                )
-                .execute()
+            calendar_ids = ["primary"]
+            try:
+                cal_list = service.calendarList().list().execute()
+                listed_ids = [
+                    c["id"]
+                    for c in cal_list.get("items", [])
+                    if c.get("id") and c.get("selected", True)
+                ]
+                if listed_ids:
+                    calendar_ids = listed_ids
+            except Exception:
+                calendar_ids = ["primary"]
+
+            items: list[dict[str, Any]] = []
+            seen_ids: set[str] = set()
+            for cal_id in calendar_ids:
+                try:
+                    result = (
+                        service.events()
+                        .list(
+                            calendarId=cal_id,
+                            timeMin=start_of_day.isoformat(),
+                            timeMax=end_of_day.isoformat(),
+                            singleEvents=True,
+                            orderBy="startTime",
+                        )
+                        .execute()
+                    )
+                    for item in result.get("items", []):
+                        eid = item.get("id", "")
+                        if eid and eid in seen_ids:
+                            continue
+                        if eid:
+                            seen_ids.add(eid)
+                        items.append(item)
+                except Exception as cal_exc:
+                    logger.warning("Failed listing events for calendar '%s': %s", cal_id, cal_exc)
+
+            items.sort(
+                key=lambda it: it.get("start", {}).get("dateTime")
+                or it.get("start", {}).get("date", "")
             )
-            items = result.get("items", [])
             events = []
             for item in items:
                 start_raw = item.get("start", {}).get("dateTime") or item.get("start", {}).get("date", "")

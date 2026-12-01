@@ -113,6 +113,11 @@
           <h2 style="margin:0;">A. Today's Schedule (Google Calendar)</h2>
           <div class="row">
             <input id="calDate" type="date" style="width:auto; margin:0; padding:5px 8px;" onchange="loadCalendar()" />
+            <select id="calDays" style="width:auto; margin:0; padding:5px 8px;" onchange="loadCalendar()">
+              <option value="2" selected>Next 48h</option>
+              <option value="1">1 Day</option>
+              <option value="7">7 Days</option>
+            </select>
             <a href="/api/calendar/demo-ics" download="DayShield_Live_Test_Events.ics" style="text-decoration:none;"><button type="button">Download Test .ics</button></a>
             <button type="button" onclick="loadCalendar()">Refresh</button>
           </div>
@@ -283,8 +288,9 @@
     async function loadCalendar() {
       const box = document.getElementById("calendarBox");
       const dt = document.getElementById("calDate").value;
+      const days = document.getElementById("calDays")?.value || 2;
       try {
-        const data = await apiFetch(`/api/calendar/today?date=${encodeURIComponent(dt)}`);
+        const data = await apiFetch(`/api/calendar/today?date=${encodeURIComponent(dt)}&days=${encodeURIComponent(days)}`);
         const src = data.data_source || "sample";
         const events = data.events || [];
         const firstPhysical = events.find(e => e.location && !e.is_online);
@@ -591,6 +597,13 @@
                   <input id="rec_${esc(a.id)}" value="${esc(recipientVal)}" placeholder="${isWa ? "+919876543210" : "professor@college.edu"}" ${canApprove ? "" : "disabled"} />
                 </div>`
               : "";
+            const execRes = a.execution_result || null;
+            const execHtml = a.execution_status === "executed" && execRes
+              ? `<div class="item-box" style="margin-top:8px; background:var(--green-bg); border-color:#a7f3d0;">
+                  <div class="small"><strong>Executed:</strong> <span class="badge ok">${esc(execRes.status || execRes.mode || "done")}</span> ${esc(execRes.note || execRes.message || "")}</div>
+                  ${execRes.wa_me_link ? `<div style="margin-top:6px;"><a href="${esc(execRes.wa_me_link)}" target="_blank" style="text-decoration:none;"><button type="button" class="green">Open in WhatsApp (wa.me)</button></a></div>` : ""}
+                </div>`
+              : "";
             return `
               <div class="item-box">
                 <div class="row" style="justify-content:space-between;">
@@ -607,6 +620,7 @@
                   <button class="red" ${canApprove ? "" : "disabled"} onclick="rejectAction('${esc(a.id)}')">Reject</button>
                   <button class="primary" ${canExec ? "" : "disabled"} onclick="executeAction('${esc(a.id)}')">Execute Approved</button>
                 </div>
+                ${execHtml}
               </div>`;
           }).join("")
         : `<div class="small">No recovery actions proposed.</div>`;
@@ -637,11 +651,16 @@
     }
 
     async function executeAction(id) {
-      await apiFetch("/api/actions/execute-approved", {
-        method: "POST",
-        body: JSON.stringify({ action_id: id, approval_token: state.tokens[id] }),
-      });
-      await Promise.all([refreshRecovery(), refreshAudit()]);
+      try {
+        const res = await apiFetch("/api/actions/execute-approved", {
+          method: "POST",
+          body: JSON.stringify({ action_id: id, approval_token: state.tokens[id] }),
+        });
+        setStatus(`Executed action ${id}: ${res.result?.status || res.execution_status}`, "ok");
+        await Promise.all([refreshRecovery(), refreshAudit()]);
+      } catch (err) {
+        setStatus(`Execution failed: ${err.message}`, "err");
+      }
     }
 
     async function refreshAudit() {

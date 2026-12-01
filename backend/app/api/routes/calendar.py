@@ -15,10 +15,11 @@ router = APIRouter(prefix="/api/calendar", tags=["Calendar"])
 async def get_today_calendar(
     scenario: str = "scenario_a",
     date: str | None = Query(default=None, description="Optional YYYY-MM-DD date filter"),
+    days: int = Query(default=1, ge=1, le=7, description="Number of days to fetch starting from date"),
 ) -> dict:
     """Return calendar events via Google Calendar API or clearly labeled sample data."""
     client = GoogleCalendarClient()
-    return client.get_today_events(scenario=scenario, target_date=date)
+    return client.get_today_events(scenario=scenario, target_date=date, days=days)
 
 
 @router.get("/demo-ics", summary="Download RFC 5545 Google Calendar test events (.ics)")
