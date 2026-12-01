@@ -2,7 +2,7 @@
 
 **Detected Project Type:** AI/ML & Multi-Agent System, Web Application, Developer Tool (Git CLI & Hooks)
 
-DayShield is an AI/ML and Multi-Agent System, exposing a web application API built with FastAPI, Uvicorn, Google ADK, and Google GenAI, featuring commute, priority, recovery, and schedule agents. Operating as a headless web application, it provides an API supporting actions, agents, analysis, approval, calendar, integrations, location, observability, and simulation modules, while leveraging FastMCP for multi-channel communication tools like calendar, email, routing, and weather. As a Developer Tool, it offers a CLI for management and integrates Git CLI and hooks, complete with CI/CD and built-in observability features.
+DayShield is an AI/ML and Multi-Agent System, operating as a headless web application built with FastAPI, Uvicorn, Google ADK, and Google GenAI. Its API orchestrates specialized commute, priority, recovery, and schedule agents, offering capabilities across modules like actions, analysis, calendar, and simulation. The system further integrates FastMCP for multi-channel communication tools (e.g., calendar, email), includes a dedicated CLI, and provides robust observability features.
 
 ## AI Agents & Deterministic Safety
 
@@ -14,7 +14,7 @@ DayShield is an AI/ML and Multi-Agent System, exposing a web application API bui
 ## Web Application & API
 
 - **Backend Stack:** fastapi, uvicorn[standard], google-adk, google-genai, pydantic, pydantic-settings, httpx, sqlalchemy, fastmcp, mcp
-- **API Modules:** `actions`, `agents`, `analysis`, `approval`, `calendar`, `integrations`, `location`, `observability`, `simulation`
+- **API Modules:** `actions`, `agents`, `analysis`, `approval`, `assistant`, `calendar`, `integrations`, `location`, `observability`, `preferences`, `simulation`, `weather`
 - **Interactive Consoles:** Test Console (`/`), Swagger UI (`/docs`), and Real-Time SSE Observability (`/observability`).
 
 ### Quick Start (Backend)
