@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter
+import httpx
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.schemas.analysis import Coordinates
 from app.services.observability_service import observability_hub
@@ -13,6 +14,40 @@ from app.services.observability_service import observability_hub
 router = APIRouter(prefix="/api/location", tags=["Location"])
 
 _CURRENT_LOCATION: dict[str, Any] | None = None
+
+
+@router.get("/geocode", summary="Resolve a place name or address to coordinates via OpenStreetMap Nominatim")
+async def geocode_location(
+    query: str = Query(..., min_length=2, description="Place name or address, e.g. 'MSRIT Bengaluru'"),
+) -> dict[str, Any]:
+    """Geocode a human-readable place name into latitude/longitude (no API key required)."""
+    url = "https://nominatim.openstreetmap.org/search"
+    params = {"q": query, "format": "json", "limit": 1}
+    headers = {"User-Agent": "DayShield-Hackathon/1.0"}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, params=params, headers=headers)
+            resp.raise_for_status()
+            results = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Geocoding service unavailable: {exc}",
+        ) from exc
+
+    if not results:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Could not find coordinates for '{query}'.",
+        )
+
+    hit = results[0]
+    return {
+        "ok": True,
+        "latitude": float(hit["lat"]),
+        "longitude": float(hit["lon"]),
+        "label": hit.get("display_name", query),
+    }
 
 
 @router.post("/update", summary="Store device GPS or manual location context")

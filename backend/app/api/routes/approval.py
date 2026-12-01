@@ -12,6 +12,12 @@ from app.services.approval_service import approve_action, reject_action
 router = APIRouter(prefix="/api/approval", tags=["Approval Gate"])
 
 
+class ApproveRequest(BaseModel):
+    """Optional recipient override supplied by user when approving a communication action."""
+
+    recipient: str | None = None
+
+
 class RejectRequest(BaseModel):
     """Optional reason when rejecting a proposed action."""
 
@@ -21,11 +27,16 @@ class RejectRequest(BaseModel):
 @router.post("/{action_id}/approve", summary="Approve a validated recovery action")
 async def approve_recovery_action(
     action_id: str,
+    body: ApproveRequest | None = None,
     db: Session = Depends(get_db),
 ) -> dict:
     """Issue a one-time HMAC-bound approval token for a validated action."""
     try:
-        return approve_action(db, action_id)
+        return approve_action(
+            db,
+            action_id,
+            recipient=body.recipient if body else None,
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -20,7 +20,15 @@ def compute_deterministic_priorities(events: list[dict]) -> list[dict]:
     Returns:
         Sorted list of scored event dictionaries.
     """
-    parsed = [ImpactedEvent.model_validate(ev) for ev in events]
+    normalized: list[dict] = []
+    if isinstance(events, dict) and isinstance(events.get("events"), list):
+        events = events["events"]
+    for ev in events:
+        if isinstance(ev, dict) and isinstance(ev.get("events"), list) and "event_id" not in ev:
+            normalized.extend(ev["events"])
+        else:
+            normalized.append(ev)
+    parsed = [ImpactedEvent.model_validate(ev) for ev in normalized]
     return score_events(parsed)
 
 

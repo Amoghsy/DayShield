@@ -20,12 +20,13 @@ from app.api.schemas.analysis import (
 from app.database.models import Analysis, ApprovalRecord, RecoveryAction
 from app.integrations.gmail_client import GmailDraftClient
 from app.integrations.google_calendar import GoogleCalendarClient
+from app.integrations.whatsapp_client import WhatsAppClient
 from app.services.audit_service import record_audit
 from app.services.validation_service import validate_action
 from app.utils.security import hash_token, verify_approval_token
 
 
-def execute_approved_action(
+async def execute_approved_action(
     db: Session,
     *,
     action_record_id: str,
@@ -117,6 +118,11 @@ def execute_approved_action(
             recipient=str(params.get("recipient", "")),
             subject=str(params.get("subject", "Commute Delay Notice")),
             body=str(params.get("body", action.description)),
+        )
+    elif action.action_type == "send_whatsapp":
+        result = await WhatsAppClient().send_message(
+            recipient=str(params.get("recipient", "")),
+            message_body=str(params.get("body", action.description)),
         )
     elif action.action_type == "reschedule_event":
         result = GoogleCalendarClient().reschedule_event(

@@ -86,17 +86,27 @@ def _sample_today_events(scenario: str = "scenario_a") -> dict[str, Any]:
 class GoogleCalendarClient:
     """Wrapper around Google Calendar API v3 with safe sample fallback."""
 
-    def get_today_events(self, scenario: str = "scenario_a") -> dict[str, Any]:
-        """Fetch today's events from Google Calendar if connected, else sample data."""
+    def get_today_events(
+        self,
+        scenario: str = "scenario_a",
+        target_date: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch events for `target_date` (YYYY-MM-DD, default today) from Google Calendar if connected."""
         creds = oauth_manager.get_credentials()
         if creds is None:
-            return _sample_today_events(scenario=scenario)
+            res = _sample_today_events(scenario=scenario)
+            res["date"] = target_date or datetime.now(ZoneInfo(get_settings().user_timezone)).date().isoformat()
+            return res
 
         try:
             service = build("calendar", "v3", credentials=creds, cache_discovery=False)
             tz = ZoneInfo(get_settings().user_timezone)
-            now_local = datetime.now(tz)
-            start_of_day = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+            if target_date:
+                y, m, d = (int(x) for x in target_date.split("-"))
+                start_of_day = datetime(y, m, d, 0, 0, 0, tzinfo=tz)
+            else:
+                now_local = datetime.now(tz)
+                start_of_day = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
             end_of_day = start_of_day + timedelta(days=1)
 
             result = (
@@ -137,6 +147,7 @@ class GoogleCalendarClient:
                     {
                         "event_id": item.get("id", ""),
                         "title": item.get("summary", "Untitled Event"),
+                        "description": item.get("description", ""),
                         "start_time": start_raw,
                         "end_time": end_raw,
                         "location": item.get("location", ""),
@@ -151,6 +162,7 @@ class GoogleCalendarClient:
             return {
                 "data_source": "live",
                 "oauth_connected": True,
+                "date": start_of_day.date().isoformat(),
                 "timezone": get_settings().user_timezone,
                 "events": events,
                 "free_slots": [],

@@ -159,6 +159,7 @@ class PriorityAssessment(BaseModel):
 ActionType = Literal[
     "create_email_draft",
     "send_email",
+    "send_whatsapp",
     "suggest_online_join",
     "reschedule_event",
     "switch_route",

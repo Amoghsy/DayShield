@@ -1,0 +1,62 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//DayShield//Scenarios Google Calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:dayshield-scen-gcal-00@dayshield.local
+DTSTAMP:20261201T164500Z
+DTSTART:20261201T170000Z
+DTEND:20261201T172500Z
+SUMMARY:Client Project Review
+LOCATION:MSRIT Innovation Lab
+DESCRIPTION:Scenario A/Combined: High-priority client review. Add catmog98931@gmail.com as Guest for send_email.
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-scen-gcal-01@dayshield.local
+DTSTAMP:20261201T164500Z
+DTSTART:20261201T173000Z
+DTEND:20261201T175500Z
+SUMMARY:Internal Sprint Sync
+LOCATION:Campus Cafe
+DESCRIPTION:Scenario B: Flexible internal meeting (reschedulable).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-scen-gcal-02@dayshield.local
+DTSTAMP:20261201T164500Z
+DTSTART:20261201T180000Z
+DTEND:20261201T182500Z
+SUMMARY:Final Lab Examination
+LOCATION:MSRIT Main Block, Room 204
+DESCRIPTION:Protected critical in-person exam.
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-scen-gcal-03@dayshield.local
+DTSTAMP:20261201T164500Z
+DTSTART:20261202T033000Z
+DTEND:20261202T041500Z
+SUMMARY:Client Project Review
+LOCATION:MSRIT Innovation Lab
+DESCRIPTION:Scenario A: 9:00 AM critical client review. Add catmog98931@gmail.com as Guest.
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-scen-gcal-04@dayshield.local
+DTSTAMP:20261201T164500Z
+DTSTART:20261202T044500Z
+DTEND:20261202T053000Z
+SUMMARY:Internal Sprint Sync
+LOCATION:Campus Cafe
+DESCRIPTION:Scenario B: Flexible internal meeting.
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-scen-gcal-05@dayshield.local
+DTSTAMP:20261201T164500Z
+DTSTART:20261202T060000Z
+DTEND:20261202T064500Z
+SUMMARY:Outdoor Site Visit (Rain Check)
+LOCATION:Cubbon Park Gate
+DESCRIPTION:Scenario C: Outdoor/commute event affected by rain forecast.
+END:VEVENT
+END:VCALENDAR

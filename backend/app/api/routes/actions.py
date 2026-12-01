@@ -31,7 +31,7 @@ async def execute_approved(
 ) -> dict:
     """Verify token, revalidate deterministically, and execute approved action."""
     try:
-        return execute_approved_action(
+        return await execute_approved_action(
             db,
             action_record_id=body.action_id,
             approval_token=body.approval_token,

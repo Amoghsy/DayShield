@@ -14,11 +14,14 @@ from app.api.routes.actions import router as actions_router
 from app.api.routes.agents import router as agents_router
 from app.api.routes.analysis import router as analysis_router
 from app.api.routes.approval import router as approval_router
+from app.api.routes.assistant import router as assistant_router
 from app.api.routes.calendar import router as calendar_router
 from app.api.routes.integrations import router as integrations_router
 from app.api.routes.location import router as location_router
 from app.api.routes.observability import router as observability_router
+from app.api.routes.preferences import router as preferences_router
 from app.api.routes.simulation import router as simulation_router
+from app.api.routes.weather import router as weather_router
 from app.config import get_settings
 from app.database.database import init_db
 from app.services.observability_service import observability_hub
@@ -87,11 +90,14 @@ app.include_router(analysis_router)
 app.include_router(agents_router)
 app.include_router(approval_router)
 app.include_router(actions_router)
+app.include_router(assistant_router)
 app.include_router(calendar_router)
 app.include_router(integrations_router)
 app.include_router(location_router)
 app.include_router(observability_router)
+app.include_router(preferences_router)
 app.include_router(simulation_router)
+app.include_router(weather_router)
 
 
 TEST_UI_PATH = Path(__file__).resolve().parent / "static" / "test_ui.html"

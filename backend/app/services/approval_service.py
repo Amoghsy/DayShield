@@ -9,7 +9,11 @@ from app.services.audit_service import record_audit
 from app.utils.security import generate_approval_token, hash_parameters
 
 
-def approve_action(db: Session, action_record_id: str) -> dict:
+def approve_action(
+    db: Session,
+    action_record_id: str,
+    recipient: str | None = None,
+) -> dict:
     """Explicitly approve a validated recovery action and issue a one-time token."""
     action = db.query(RecoveryAction).filter(RecoveryAction.id == action_record_id).first()
     if action is None:
@@ -22,6 +26,11 @@ def approve_action(db: Session, action_record_id: str) -> dict:
 
     if action.execution_status == "executed":
         raise ValueError(f"Action '{action_record_id}' has already been executed.")
+
+    if recipient is not None and recipient.strip():
+        updated_params = dict(action.parameters or {})
+        updated_params["recipient"] = recipient.strip()
+        action.parameters = updated_params
 
     analysis = db.query(Analysis).filter(Analysis.id == action.analysis_id).first()
     sim_mode = analysis.simulation_mode if analysis else True

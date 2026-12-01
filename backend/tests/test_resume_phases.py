@@ -55,6 +55,57 @@ def test_location_update_validation_and_manual_fallback():
         assert any(e["event_type"] == "location_accepted" for e in events)
 
 
+def test_location_geocode_by_name(monkeypatch):
+    """Verify GET /api/location/geocode resolves a place name to coordinates."""
+    import httpx
+
+    class FakeResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return [{"lat": "13.0306", "lon": "77.5649", "display_name": "MSRIT, Bengaluru"}]
+
+    class FakeClient:
+        def __init__(self, *a, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return None
+
+        async def get(self, url, params=None, headers=None):
+            return FakeResp()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+
+    with TestClient(app) as client:
+        resp = client.get("/api/location/geocode?query=MSRIT+Bengaluru")
+        assert resp.status_code == 200
+        assert resp.json()["latitude"] == 13.0306
+        assert resp.json()["longitude"] == 77.5649
+
+
+def test_weather_live_and_manual_override(monkeypatch):
+    """Verify GET /api/weather/current and POST /api/weather/manual."""
+    async def _fake_weather(self, lat, lon):
+        return {"ok": True, "data_source": "live", "condition": "Clear sky", "summary": "Clear sky, 26°C"}
+
+    monkeypatch.setattr("app.api.routes.weather.WeatherClient.get_current_weather", _fake_weather)
+
+    with TestClient(app) as client:
+        live = client.get("/api/weather/current?latitude=12.97&longitude=77.59&use_live=true")
+        assert live.status_code == 200
+        assert live.json()["data_source"] == "live"
+
+        man = client.post("/api/weather/manual", json={"condition": "Heavy rain"})
+        assert man.status_code == 200
+        assert man.json()["data_source"] == "manual"
+        assert man.json()["condition"] == "Heavy rain"
+
+
 def test_gmail_read_missing_scope_and_mocked_live_read(monkeypatch):
     """Verify missing gmail.readonly is reported safely and mocked live read extracts schedule signals."""
     # 1. Missing gmail.readonly scope (only gmail.compose granted)
@@ -204,3 +255,177 @@ def test_proposal_deduplication_on_persistence(monkeypatch):
         aid = start.json()["analysis_id"]
         rec = client.get(f"/api/recovery/{aid}").json()
         assert len(rec["actions"]) == 1
+
+
+def test_preferences_get_and_update():
+    """Verify GET /api/preferences and PUT /api/preferences persist user context."""
+    with TestClient(app) as client:
+        initial = client.get("/api/preferences")
+        assert initial.status_code == 200
+        payload = initial.json()
+        assert "home_label" in payload
+
+        payload["home_label"] = "Indiranagar, Bengaluru"
+        payload["normal_travel_buffer_minutes"] = 20
+        updated = client.put("/api/preferences", json=payload)
+        assert updated.status_code == 200
+        assert updated.json()["home_label"] == "Indiranagar, Bengaluru"
+        assert updated.json()["normal_travel_buffer_minutes"] == 20
+
+
+def test_calendar_today_with_date_param():
+    """Verify GET /api/calendar/today accepts optional date=YYYY-MM-DD."""
+    with TestClient(app) as client:
+        resp = client.get("/api/calendar/today?date=2026-12-03")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data.get("date") == "2026-12-03"
+        assert "events" in data
+
+
+def test_assistant_detect_and_dispatch_approval_gate(monkeypatch):
+    """Verify /api/assistant/detect returns dynamic scenarios/drafts and /dispatch requires approval."""
+    with TestClient(app) as client:
+        detect = client.post(
+            "/api/assistant/detect",
+            json={
+                "date": "2026-12-03",
+                "origin_latitude": 12.9716,
+                "origin_longitude": 77.5946,
+                "weather_override": "Heavy rain",
+            },
+        )
+        assert detect.status_code == 200
+        d = detect.json()
+        assert d["date"] == "2026-12-03"
+        assert isinstance(d.get("detected_scenarios"), list)
+        assert isinstance(d.get("draft_previews"), dict)
+        assert "email" in d["draft_previews"]
+        assert "whatsapp" in d["draft_previews"]
+
+        # Unapproved dispatch must be rejected with 403
+        unapproved = client.post(
+            "/api/assistant/dispatch",
+            json={
+                "channel": "whatsapp_test",
+                "recipient": "+919876543210",
+                "body": "Running 15 minutes late due to rain.",
+                "approved_by_user": False,
+            },
+        )
+        assert unapproved.status_code == 403
+
+        # Approved dispatch in WhatsApp test mode succeeds
+        approved = client.post(
+            "/api/assistant/dispatch",
+            json={
+                "channel": "whatsapp_test",
+                "recipient": "+919876543210",
+                "body": "Running 15 minutes late due to rain.",
+                "approved_by_user": True,
+            },
+        )
+        assert approved.status_code == 200
+        res = approved.json()
+        assert res["ok"] is True
+        assert res["channel"] == "whatsapp_test"
+        assert res["result"]["status"] in ("sent_test_mode", "sent")
+
+
+def test_approval_recipient_override_binds_to_token(monkeypatch):
+    """Verify POST /api/approval/{id}/approve accepts a recipient override and binds the HMAC token."""
+    from datetime import datetime, timezone
+    from app.api.schemas.analysis import (
+        ActionParameters,
+        AnalysisResultResponse,
+        CommuteAssessment,
+        ImpactedEvent,
+        PriorityAssessment,
+        ProposedRecoveryAction,
+        RankedEvent,
+        RecoveryPlan,
+        ScheduleAssessment,
+    )
+
+    wa_action = ProposedRecoveryAction(
+        action_id="wa_1",
+        action_type="send_whatsapp",
+        event_id="evt_1",
+        description="Send WhatsApp delay update",
+        reason="Commute delay detected",
+        parameters=ActionParameters(recipient="", body="Running 15 minutes late."),
+        requires_approval=True,
+    )
+
+    async def _fake_workflow(request, analysis_id=None, **kwargs):
+        return AnalysisResultResponse(
+            analysis_id=analysis_id or "wa_test",
+            status="completed",
+            simulation_mode=True,
+            created_at=datetime.now(timezone.utc),
+            commute_assessment=CommuteAssessment(
+                status="disrupted",
+                estimated_travel_minutes=45,
+                baseline_travel_minutes=25,
+                delay_minutes=20,
+                recommended_route="r1",
+                weather_context="Clear",
+                data_source="simulated",
+                confidence=0.9,
+                reasoning_summary="20m delay",
+            ),
+            schedule_assessment=ScheduleAssessment(
+                impacted_events=[
+                    ImpactedEvent(
+                        event_id="evt_1",
+                        title="Client Review",
+                        start_time="09:00",
+                        end_time="10:00",
+                        attendees=["client@acmecorp.com"],
+                        minutes_late=20,
+                    )
+                ],
+                data_source="sample",
+                schedule_summary="1 event",
+            ),
+            priority_assessment=PriorityAssessment(
+                ranked_events=[
+                    RankedEvent(
+                        event_id="evt_1",
+                        title="Client Review",
+                        priority_score=90,
+                        priority="critical",
+                        recommended_handling="protect",
+                        reason="Critical",
+                    )
+                ]
+            ),
+            recovery_plan=RecoveryPlan(recovery_plan=[wa_action], summary="WhatsApp proposal"),
+        )
+
+    monkeypatch.setattr("app.api.routes.analysis.run_analysis_workflow", _fake_workflow)
+
+    with TestClient(app) as client:
+        start = client.post("/api/analysis/start", json={"simulation": {"enabled": True}})
+        assert start.status_code == 200
+        aid = start.json()["analysis_id"]
+        rec = client.get(f"/api/recovery/{aid}").json()
+        action_id = rec["actions"][0]["id"]
+
+        app_resp = client.post(
+            f"/api/approval/{action_id}/approve",
+            json={"recipient": "+919900112233"},
+        )
+        assert app_resp.status_code == 200
+        token = app_resp.json()["approval_token"]
+
+        exec_resp = client.post(
+            "/api/actions/execute-approved",
+            json={"action_id": action_id, "approval_token": token},
+        )
+        assert exec_resp.status_code == 200
+        result = exec_resp.json()["result"]
+        assert result["ok"] is True
+        assert result["recipient"] == "+919900112233"
+        assert result["status"] in ("sent_test_mode", "sent")
+
