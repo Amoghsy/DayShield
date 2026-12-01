@@ -69,3 +69,25 @@ START
 cd backend
 pytest -v
 ```
+
+## Real-Time Observability Dashboard
+
+- **URL:** `http://localhost:8000/observability` ([observability.html](app/static/observability.html))
+- **Endpoints:**
+  - `GET /api/observability/metrics` — Requests/min (60s rolling window, excluding `/api/observability/*`, `/health`, `/docs`), `4xx`/`5xx` error counts & rate %, `avg_ms` and `p95_ms` latency, and unique active sessions (5-minute rolling window via `X-DayShield-Session` or hashed client fingerprint).
+  - `GET /api/observability/events` — Recent activity feed (simulation, validation, approval, rejection, execution, and API failures).
+  - `GET /api/observability/stream` — Server-Sent Events (SSE) stream with automatic frontend reconnection and 3s polling fallback.
+- **5-Action Judging Demo:** Click **Run 5-Action Judge Demo** on `/observability` (runs Calendar -> Simulation -> Recovery -> Approve -> Execute) and **Trigger Test 404 Error** to verify live error monitoring.
+- **Limitations:** Telemetry buffers are bounded in memory (`2000` requests, `500` activity events) and reset on server restart, while durable audit records remain in SQLite (`audit_logs`).
+
+## CI/CD Pipeline (GitHub Actions + Render)
+
+- **Workflow:** [.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml)
+- **Render Blueprint:** [render.yaml](../render.yaml) (free tier, auto-deploys from `main`).
+- **How it works:**
+  1. Every `git push` or PR to `main` runs `pytest -v` in `backend/` on `ubuntu-latest` (Python 3.12).
+  2. On a push to `main`, if all tests pass, the `deploy` job triggers `RENDER_DEPLOY_HOOK_URL` to deploy the updated backend live.
+- **One-time Render setup:**
+  1. Connect your GitHub repo on [Render](https://render.com/) using **New → Blueprint** (picks up `render.yaml`, free plan).
+  2. Add `GEMINI_API_KEY` (and optional Google OAuth vars) in Render's Environment tab.
+  3. Copy your Render **Deploy Hook URL** (Settings → Deploy Hook) into GitHub Repo → **Settings → Secrets and variables → Actions → New repository secret** as `RENDER_DEPLOY_HOOK_URL`.

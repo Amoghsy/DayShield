@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: dayshield-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: SIMULATION_MODE
+        value: "true"
+      - key: USER_TIMEZONE
+        value: Asia/Kolkata
+      - key: WHATSAPP_TEST_MODE
+        value: "true"

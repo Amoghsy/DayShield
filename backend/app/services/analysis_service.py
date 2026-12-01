@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from typing import Any
 from sqlalchemy.orm import Session
@@ -10,6 +11,7 @@ from app.agents.workflow import run_analysis_workflow
 from app.api.schemas.analysis import AnalysisResultResponse, AnalysisStartRequest
 from app.database.models import AgentExecutionLog, Analysis, CalendarEventCache, RecoveryAction
 from app.services.audit_service import record_audit
+from app.services.observability_service import observability_hub
 from app.services.validation_service import validate_action
 
 
@@ -23,6 +25,17 @@ async def execute_and_persist_analysis(
     """Run the 4-agent ADK workflow, validate recovery actions, and persist to SQLite."""
     aid = analysis_id or str(uuid.uuid4())
     runner_fn = workflow_runner or run_analysis_workflow
+    started_at = time.perf_counter()
+    is_sim = request.simulation.enabled
+
+    observability_hub.publish_activity(
+        event_type="simulation_started" if is_sim else "analysis_started",
+        actor="workflow",
+        status="pending",
+        description=f"{'Simulation' if is_sim else 'Live analysis'} started ({aid[:8]})",
+        action_id=aid,
+        simulation_mode=is_sim,
+    )
 
     agent_events: list[dict] = []
 
@@ -33,6 +46,16 @@ async def execute_and_persist_analysis(
         request,
         analysis_id=aid,
         event_callback=_on_event,
+    )
+    elapsed_ms = round((time.perf_counter() - started_at) * 1000.0, 2)
+    observability_hub.publish_activity(
+        event_type="simulation_completed" if is_sim else "analysis_completed",
+        actor="workflow",
+        status="success" if result.status == "completed" else "failed",
+        description=f"{'Simulation' if is_sim else 'Analysis'} {result.status} ({aid[:8]})",
+        action_id=aid,
+        duration_ms=elapsed_ms,
+        simulation_mode=is_sim,
     )
 
     db_analysis = Analysis(

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayShield Observability</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --err: #dc2626;
+      --err-bg: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1240px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .sub { font-size: 0.86rem; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; font-weight: 600; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+    .kpi-val { font-size: 1.65rem; font-weight: 700; margin: 4px 0 2px; }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; background: var(--surface-alt); color: var(--muted);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.err { background: var(--err-bg); color: var(--err); }
+    button {
+      border: 1px solid var(--border); border-radius: 7px; padding: 8px 13px;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer; background: #fff; color: var(--text);
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.warn { background: var(--warn); color: #fff; border-color: var(--warn); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; background: var(--surface-alt); }
+    .chart-wrap { width: 100%; height: 150px; background: var(--surface-alt); border-radius: 8px; padding: 8px; }
+    .small { font-size: 0.8rem; color: var(--muted); }
+    .banner {
+      padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.85rem;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>DayShield Observability</h1>
+        <div class="sub">Real-Time Telemetry, Latency, Error Monitoring &amp; Live Workflow Activity</div>
+      </div>
+      <div class="row">
+        <span id="connBadge" class="badge warn">Connecting...</span>
+        <button class="primary" id="demo5Btn" onclick="runFiveActionDemo()">Run 5-Action Judge Demo</button>
+        <button class="warn" onclick="triggerControlledError()">Trigger Test 404 Error</button>
+        <a href="/" style="text-decoration:none;"><button type="button">Main Dashboard</button></a>
+      </div>
+    </header>
+
+    <div id="demoBanner" class="banner">
+      Ready. Streaming live metrics from <code>/api/observability/stream</code> (monitoring endpoints excluded from RPM).
+    </div>
+
+    <div class="grid-5">
+      <div class="card">
+        <div class="kpi-label">Requests / min (60s)</div>
+        <div id="kpiRpm" class="kpi-val">0</div>
+        <div id="kpiTotal" class="kpi-sub">Total API: 0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Error Rate</div>
+        <div id="kpiErrRate" class="kpi-val">0%</div>
+        <div id="kpiErrCounts" class="kpi-sub">4xx: 0 &bull; 5xx: 0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Avg Latency</div>
+        <div id="kpiAvgLat" class="kpi-val">0 ms</div>
+        <div id="kpiSamples" class="kpi-sub">0 samples</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">p95 Latency</div>
+        <div id="kpiP95Lat" class="kpi-val">0 ms</div>
+        <div class="kpi-sub">API lifecycle timing</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Active Sessions (5m)</div>
+        <div id="kpiSessions" class="kpi-val">0</div>
+        <div id="kpiSessType" class="kpi-sub">Actual tracked sessions</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Latency Trend (Last 20 API Requests)</h2>
+        <div class="chart-wrap">
+          <svg id="latencyChart" viewBox="0 0 500 130" width="100%" height="100%" preserveAspectRatio="none"></svg>
+        </div>
+        <div id="chartEmpty" class="small" style="margin-top:6px;">Waiting for API requests...</div>
+      </div>
+
+      <div class="card">
+        <h2>Recent Failed Requests (4xx / 5xx)</h2>
+        <table>
+          <thead><tr><th>Time</th><th>Endpoint</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody id="errorsTable"><tr><td colspan="4" class="small">No errors recorded.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h2 style="margin:0;">Live Activity &amp; Action Feed</h2>
+        <span id="feedCount" class="badge">0 events</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Event Type</th><th>Action / ID</th><th>Status</th><th>Description</th><th>Duration</th></tr>
+        </thead>
+        <tbody id="activityTable">
+          <tr><td colspan="6" class="small">Waiting for DayShield activity...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const sessionKey = "obs_" + Math.random().toString(36).slice(2, 10);
+    const seenEventIds = new Set();
+    const activities = [];
+    let eventSource = null;
+    let pollTimer = null;
+
+    function setConn(state) {
+      const b = document.getElementById("connBadge");
+      if (state === "live") {
+        b.textContent = "Live (SSE)";
+        b.className = "badge ok";
+      } else if (state === "reconnecting") {
+        b.textContent = "Reconnecting...";
+        b.className = "badge warn";
+      } else {
+        b.textContent = "Disconnected (Polling)";
+        b.className = "badge err";
+      }
+    }
+
+    function renderMetrics(m) {
+      document.getElementById("kpiRpm").textContent = m.requests_per_minute ?? 0;
+      document.getElementById("kpiTotal").textContent = `Total API: ${m.total_api_requests ?? 0}`;
+      const errs = m.errors || {};
+      document.getElementById("kpiErrRate").textContent = `${errs.error_rate_percent ?? 0}%`;
+      document.getElementById("kpiErrCounts").textContent = `4xx: ${errs["4xx"] ?? 0} • 5xx: ${errs["5xx"] ?? 0}`;
+      const lat = m.latency || {};
+      document.getElementById("kpiAvgLat").textContent = `${lat.avg_ms ?? 0} ms`;
+      document.getElementById("kpiP95Lat").textContent = `${lat.p95_ms ?? 0} ms`;
+      document.getElementById("kpiSamples").textContent = `${lat.sample_count ?? 0} samples`;
+      document.getElementById("kpiSessions").textContent = m.active_sessions?.count ?? 0;
+
+      renderChart(lat.trend || []);
+      renderErrors(errs.recent || []);
+    }
+
+    function renderChart(trend) {
+      const svg = document.getElementById("latencyChart");
+      const empty = document.getElementById("chartEmpty");
+      if (!trend.length) {
+        svg.innerHTML = "";
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+      const maxMs = Math.max(10, ...trend.map(t => t.duration_ms));
+      const w = 500, h = 130, pad = 10;
+      const step = trend.length > 1 ? (w - 2 * pad) / (trend.length - 1) : 0;
+      const pts = trend.map((t, i) => {
+        const x = pad + i * step;
+        const y = h - pad - ((t.duration_ms / maxMs) * (h - 2 * pad));
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      svg.innerHTML = `<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pts}" />` +
+        trend.map((t, i) => {
+          const x = pad + i * step;
+          const y = h - pad - ((t.duration_ms / maxMs) * (h - 2 * pad));
+          const col = t.status_code >= 400 ? "#dc2626" : "#2563eb";
+          return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${col}" />`;
+        }).join("");
+    }
+
+    function renderErrors(recent) {
+      const tb = document.getElementById("errorsTable");
+      if (!recent.length) {
+        tb.innerHTML = `<tr><td colspan="4" class="small">No errors recorded.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = recent.slice(0, 8).map(e => `
+        <tr>
+          <td>${new Date(e.timestamp).toLocaleTimeString()}</td>
+          <td><code>${e.method} ${e.endpoint}</code></td>
+          <td><span class="badge err">${e.status_code}</span></td>
+          <td class="small">${e.detail}</td>
+        </tr>`).join("");
+    }
+
+    function addActivity(ev) {
+      if (!ev || !ev.event_id || seenEventIds.has(ev.event_id)) return;
+      seenEventIds.add(ev.event_id);
+      activities.unshift(ev);
+      if (activities.length > 100) activities.pop();
+      renderActivities();
+    }
+
+    function renderActivities() {
+      const tb = document.getElementById("activityTable");
+      document.getElementById("feedCount").textContent = `${activities.length} events`;
+      if (!activities.length) return;
+      tb.innerHTML = activities.map(a => {
+        const cls = a.status === "failed" ? "err" : (a.status === "pending" ? "warn" : "ok");
+        const simTag = a.simulation_mode ? ` <span class="badge warn">SIMULATED</span>` : "";
+        return `
+          <tr>
+            <td>${new Date(a.timestamp).toLocaleTimeString()}</td>
+            <td><code>${a.event_type}</code>${simTag}</td>
+            <td class="small">${a.action_id ? a.action_id.slice(0, 18) : "-"}</td>
+            <td><span class="badge ${cls}">${a.status}</span></td>
+            <td>${a.description}</td>
+            <td>${a.duration_ms != null ? a.duration_ms + " ms" : "-"}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function loadInitialEvents() {
+      const res = await fetch("/api/observability/events?limit=50");
+      const data = await res.json();
+      (data.events || []).slice().reverse().forEach(addActivity);
+    }
+
+    function startPollingFallback() {
+      if (pollTimer) return;
+      pollTimer = setInterval(async () => {
+        try {
+          const [mRes, eRes] = await Promise.all([
+            fetch("/api/observability/metrics"),
+            fetch("/api/observability/events?limit=30"),
+          ]);
+          if (mRes.ok) renderMetrics(await mRes.json());
+          if (eRes.ok) {
+            const ed = await eRes.json();
+            (ed.events || []).slice().reverse().forEach(addActivity);
+          }
+        } catch (_) {}
+      }, 3000);
+    }
+
+    function connectSSE() {
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource("/api/observability/stream");
+      eventSource.onopen = () => {
+        setConn("live");
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      };
+      eventSource.addEventListener("metrics_update", e => {
+        renderMetrics(JSON.parse(e.data));
+      });
+      eventSource.addEventListener("activity_event", e => {
+        addActivity(JSON.parse(e.data));
+      });
+      eventSource.onerror = () => {
+        setConn("reconnecting");
+        startPollingFallback();
+      };
+    }
+
+    async function runFiveActionDemo() {
+      const btn = document.getElementById("demo5Btn");
+      const banner = document.getElementById("demoBanner");
+      btn.disabled = true;
+      banner.textContent = "Running 5-action judging demo (Calendar -> Simulation -> Recovery -> Approve -> Execute)...";
+      const hdrs = { "Content-Type": "application/json", "X-DayShield-Session": sessionKey };
+      try {
+        await fetch("/api/calendar/today", { headers: hdrs });
+        const simRes = await fetch("/api/simulation/run", {
+          method: "POST",
+          headers: hdrs,
+          body: JSON.stringify({ scenario: "scenario_a" }),
+        });
+        const sim = await simRes.json();
+        const recRes = await fetch(`/api/recovery/${sim.analysis_id}`, { headers: hdrs });
+        const rec = await recRes.json();
+        const validAction = (rec.actions || []).find(a => a.validation_status === "valid");
+        if (validAction) {
+          const appRes = await fetch(`/api/approval/${encodeURIComponent(validAction.id)}/approve`, {
+            method: "POST",
+            headers: hdrs,
+          });
+          const appData = await appRes.json();
+          await fetch("/api/actions/execute-approved", {
+            method: "POST",
+            headers: hdrs,
+            body: JSON.stringify({ action_id: validAction.id, approval_token: appData.approval_token }),
+          });
+        }
+        banner.textContent = `5-action demo completed for analysis ${sim.analysis_id}.`;
+      } catch (err) {
+        banner.textContent = `Demo error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function triggerControlledError() {
+      await fetch("/api/analysis/non-existent-id-for-observability-test", {
+        headers: { "X-DayShield-Session": sessionKey },
+      });
+    }
+
+    loadInitialEvents();
+    connectSSE();
+  </script>
+</body>
+</html>
