@@ -34,6 +34,8 @@ jobs:
         env:
           APP_ENV: test
           SIMULATION_MODE: "true"
+          USER_TIMEZONE: Asia/Kolkata
+          WHATSAPP_TEST_MODE: "true"
           SECRET_KEY: ci-test-secret-key
         run: pytest -v
 

@@ -10,11 +10,31 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.10"
+      - key: APP_ENV
+        value: production
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: OPENWEATHER_API_KEY
+        sync: false
       - key: SIMULATION_MODE
         value: "true"
       - key: USER_TIMEZONE
         value: Asia/Kolkata
       - key: WHATSAPP_TEST_MODE
         value: "true"
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_API_VERSION
+        value: v20.0
+      - key: SECRET_KEY
+        generateValue: true
