@@ -166,8 +166,19 @@ def test_gmail_read_missing_scope_and_mocked_live_read(monkeypatch):
         oauth_manager._credentials = None
 
 
-def test_combined_scenario_integrates_weather_location_calendar_and_gmail():
+def test_combined_scenario_integrates_weather_location_calendar_and_gmail(monkeypatch):
     """Verify combined scenario works offline and combines weather, location, calendar, and Gmail."""
+    from tests.test_phase1_workflow import MockDayShieldLlm
+
+    mock_llm = MockDayShieldLlm()
+    for mod in (
+        "app.agents.commute_agent.resolve_llm",
+        "app.agents.schedule_agent.resolve_llm",
+        "app.agents.priority_agent.resolve_llm",
+        "app.agents.recovery_agent.resolve_llm",
+    ):
+        monkeypatch.setattr(mod, lambda model=None: mock_llm)
+
     oauth_manager._credentials = None
     req = build_simulation_request("combined")
     assert req.origin.source == "device_gps"
