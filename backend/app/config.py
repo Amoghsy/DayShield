@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     secret_key: str = "dayshield-dev-secret-change-in-production"
     approval_token_ttl_seconds: int = 900  # 15 minutes
 
+    # Meta WhatsApp Cloud API (Test Mode by default)
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v21.0"
+    whatsapp_test_mode: bool = True
+
     # Working hours for deterministic validation (24h format)
     work_hours_start: int = 8
     work_hours_end: int = 20

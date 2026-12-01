@@ -14,6 +14,7 @@ from app.api.routes.agents import router as agents_router
 from app.api.routes.analysis import router as analysis_router
 from app.api.routes.approval import router as approval_router
 from app.api.routes.calendar import router as calendar_router
+from app.api.routes.full_day import router as full_day_router
 from app.api.routes.integrations import router as integrations_router
 from app.api.routes.simulation import router as simulation_router
 from app.config import get_settings
@@ -53,6 +54,7 @@ app.include_router(agents_router)
 app.include_router(approval_router)
 app.include_router(actions_router)
 app.include_router(calendar_router)
+app.include_router(full_day_router)
 app.include_router(integrations_router)
 app.include_router(simulation_router)
 

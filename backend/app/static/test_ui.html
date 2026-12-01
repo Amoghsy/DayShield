@@ -153,6 +153,47 @@
       </div>
       <pre id="auditBox">No audit events yet.</pre>
     </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <h2>5. Full-Day Multi-Event &amp; Cascading Recovery</h2>
+      <div class="row">
+        <div style="flex:1">
+          <label>Schedule Date (YYYY-MM-DD)</label>
+          <input id="fullDayDate" value="2026-12-01" />
+        </div>
+        <div style="flex:1">
+          <label>WhatsApp Notify (optional E.164)</label>
+          <input id="waPhone" placeholder="+919876543210" />
+        </div>
+        <div style="align-self:flex-end; margin-bottom:10px;">
+          <button onclick="loadFullDayItinerary()">Load / Evaluate Full Day</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 6px;">
+        <div style="flex:1">
+          <label>Disruption Type</label>
+          <select id="disruptionType">
+            <option value="traffic">traffic</option>
+            <option value="weather">weather</option>
+            <option value="overrun">overrun</option>
+            <option value="route_unavailable">route_unavailable</option>
+          </select>
+        </div>
+        <div style="flex:1">
+          <label>Affected Event ID</label>
+          <input id="disruptionEventId" placeholder="e.g. e1" />
+        </div>
+        <div style="flex:1">
+          <label>Delay (mins)</label>
+          <input id="disruptionDelay" type="number" value="25" />
+        </div>
+        <div style="align-self:flex-end; margin-bottom:10px;">
+          <button class="btn-amber" onclick="submitFullDayDisruption()">Apply Disruption</button>
+        </div>
+      </div>
+      <pre id="fullDayBox">Click "Load / Evaluate Full Day" to inspect multi-event journeys &amp; recovery options.</pre>
+      <div id="fullDayActions" class="row" style="margin-top:10px;"></div>
+    </div>
   </div>
 
   <script>
@@ -338,6 +379,78 @@
       const res = await fetch(`/api/audit/${currentAnalysisId}`);
       const data = await res.json();
       document.getElementById("auditBox").textContent = JSON.stringify(data.audit_logs, null, 2);
+    }
+
+    async function loadFullDayItinerary() {
+      const dt = document.getElementById("fullDayDate").value.trim();
+      const res = await fetch(`/api/schedule/${dt}/itinerary`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ include_google_calendar: true, manual_events: [] })
+      });
+      const data = await res.json();
+      renderFullDay(data);
+    }
+
+    async function submitFullDayDisruption() {
+      const dt = document.getElementById("fullDayDate").value.trim();
+      const body = {
+        disruption_id: "ui_disruption_" + Date.now(),
+        source_type: document.getElementById("disruptionType").value,
+        affected_event_id: document.getElementById("disruptionEventId").value.trim() || null,
+        delay_minutes: Number(document.getElementById("disruptionDelay").value || 0),
+        resolved: false
+      };
+      const res = await fetch(`/api/schedule/${dt}/disruptions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      renderFullDay(data);
+    }
+
+    function renderFullDay(data) {
+      document.getElementById("fullDayBox").textContent = JSON.stringify({
+        schedule_date: data.schedule_date,
+        conflicts: data.conflicts,
+        journeys: data.journeys,
+        recovery_options: data.recovery_options
+      }, null, 2);
+      const act = document.getElementById("fullDayActions");
+      const optId = data.recommended_option_id;
+      if (!optId) {
+        act.innerHTML = `<span class="small">No recovery options needed.</span>`;
+        return;
+      }
+      act.innerHTML = `
+        <button class="btn-green" onclick="approveFullDay('${optId}', 'approved')">Approve Recommended (${optId})</button>
+        <button class="btn-red" onclick="approveFullDay('${optId}', 'rejected')">Reject</button>
+        <button onclick="executeFullDay('${optId}')">Execute Approved (+ WhatsApp)</button>
+      `;
+    }
+
+    async function approveFullDay(optionId, decision) {
+      const dt = document.getElementById("fullDayDate").value.trim();
+      const res = await fetch(`/api/schedule/${dt}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ option_id: optionId, decision })
+      });
+      const data = await res.json();
+      setStatus(`Full-day plan ${decision}: ${JSON.stringify(data)}`);
+    }
+
+    async function executeFullDay(optionId) {
+      const dt = document.getElementById("fullDayDate").value.trim();
+      const phone = document.getElementById("waPhone").value.trim() || null;
+      const res = await fetch(`/api/schedule/${dt}/execute`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ option_id: optionId, notify_whatsapp_to: phone })
+      });
+      const data = await res.json();
+      setStatus(`Full-day execute: ${JSON.stringify(data)}`);
     }
 
     checkIntegrations();

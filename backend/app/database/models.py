@@ -141,3 +141,39 @@ class IntegrationConnection(Base):
     connected: Mapped[bool] = mapped_column(Boolean, default=False)
     scopes: Mapped[list] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class FullDaySchedule(Base):
+    """9. Full-day multi-event schedule, journeys, disruptions, and recovery plans."""
+
+    __tablename__ = "full_day_schedules"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(64), default="demo_user", index=True)
+    schedule_date: Mapped[str] = mapped_column(String(16), index=True)  # YYYY-MM-DD
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    original_snapshot: Mapped[list] = mapped_column(JSON, default=list)
+    current_events: Mapped[list] = mapped_column(JSON, default=list)
+    journeys: Mapped[list] = mapped_column(JSON, default=list)
+    disruptions: Mapped[list] = mapped_column(JSON, default=list)
+    recovery_options: Mapped[list] = mapped_column(JSON, default=list)
+    selected_option_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    approval_status: Mapped[str] = mapped_column(String(32), default="pending")
+    execution_status: Mapped[str] = mapped_column(String(32), default="not_executed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class WhatsAppNotification(Base):
+    """10. Approval-gated WhatsApp notification records."""
+
+    __tablename__ = "whatsapp_notifications"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    itinerary_id: Mapped[str] = mapped_column(String(36), index=True)
+    recipient: Mapped[str] = mapped_column(String(32))
+    message_body: Mapped[str] = mapped_column(Text)
+    approval_status: Mapped[str] = mapped_column(String(32), default="pending")
+    delivery_status: Mapped[str] = mapped_column(String(32), default="not_sent")
+    provider_response: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

@@ -1,0 +1,734 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//DayShield//Fresh Demo Events//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:dayshield-fresh-online-00@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T080000Z
+DTEND:20261201T081500Z
+SUMMARY:Client Sync - Join Online (1:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-00@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T082000Z
+DTEND:20261201T083500Z
+SUMMARY:Technical Interview - Email (1:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-00@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T084000Z
+DTEND:20261201T085500Z
+SUMMARY:Internal Sprint Sync - Reschedule (1:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-01@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T090000Z
+DTEND:20261201T091500Z
+SUMMARY:Client Sync - Join Online (2:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-01@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T092000Z
+DTEND:20261201T093500Z
+SUMMARY:Technical Interview - Email (2:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-01@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T094000Z
+DTEND:20261201T095500Z
+SUMMARY:Internal Sprint Sync - Reschedule (2:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-02@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T100000Z
+DTEND:20261201T101500Z
+SUMMARY:Client Sync - Join Online (3:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-02@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T102000Z
+DTEND:20261201T103500Z
+SUMMARY:Technical Interview - Email (3:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-02@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T104000Z
+DTEND:20261201T105500Z
+SUMMARY:Internal Sprint Sync - Reschedule (3:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-03@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T110000Z
+DTEND:20261201T111500Z
+SUMMARY:Client Sync - Join Online (4:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-03@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T112000Z
+DTEND:20261201T113500Z
+SUMMARY:Technical Interview - Email (4:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-03@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T114000Z
+DTEND:20261201T115500Z
+SUMMARY:Internal Sprint Sync - Reschedule (4:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-04@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T120000Z
+DTEND:20261201T121500Z
+SUMMARY:Client Sync - Join Online (5:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-04@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T122000Z
+DTEND:20261201T123500Z
+SUMMARY:Technical Interview - Email (5:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-04@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T124000Z
+DTEND:20261201T125500Z
+SUMMARY:Internal Sprint Sync - Reschedule (5:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-05@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T130000Z
+DTEND:20261201T131500Z
+SUMMARY:Client Sync - Join Online (6:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-05@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T132000Z
+DTEND:20261201T133500Z
+SUMMARY:Technical Interview - Email (6:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-05@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T134000Z
+DTEND:20261201T135500Z
+SUMMARY:Internal Sprint Sync - Reschedule (6:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-06@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T140000Z
+DTEND:20261201T141500Z
+SUMMARY:Client Sync - Join Online (7:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-06@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T142000Z
+DTEND:20261201T143500Z
+SUMMARY:Technical Interview - Email (7:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-06@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T144000Z
+DTEND:20261201T145500Z
+SUMMARY:Internal Sprint Sync - Reschedule (7:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-07@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T150000Z
+DTEND:20261201T151500Z
+SUMMARY:Client Sync - Join Online (8:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-07@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T152000Z
+DTEND:20261201T153500Z
+SUMMARY:Technical Interview - Email (8:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-07@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T154000Z
+DTEND:20261201T155500Z
+SUMMARY:Internal Sprint Sync - Reschedule (8:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-08@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T160000Z
+DTEND:20261201T161500Z
+SUMMARY:Client Sync - Join Online (9:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-08@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T162000Z
+DTEND:20261201T163500Z
+SUMMARY:Technical Interview - Email (9:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-08@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T164000Z
+DTEND:20261201T165500Z
+SUMMARY:Internal Sprint Sync - Reschedule (9:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-09@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T170000Z
+DTEND:20261201T171500Z
+SUMMARY:Client Sync - Join Online (10:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-09@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T172000Z
+DTEND:20261201T173500Z
+SUMMARY:Technical Interview - Email (10:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-09@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T174000Z
+DTEND:20261201T175500Z
+SUMMARY:Internal Sprint Sync - Reschedule (10:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-10@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T180000Z
+DTEND:20261201T181500Z
+SUMMARY:Client Sync - Join Online (11:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-10@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T182000Z
+DTEND:20261201T183500Z
+SUMMARY:Technical Interview - Email (11:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-10@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T184000Z
+DTEND:20261201T185500Z
+SUMMARY:Internal Sprint Sync - Reschedule (11:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-11@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T190000Z
+DTEND:20261201T191500Z
+SUMMARY:Client Sync - Join Online (12:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-11@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T192000Z
+DTEND:20261201T193500Z
+SUMMARY:Technical Interview - Email (12:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-11@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T194000Z
+DTEND:20261201T195500Z
+SUMMARY:Internal Sprint Sync - Reschedule (12:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-12@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T200000Z
+DTEND:20261201T201500Z
+SUMMARY:Client Sync - Join Online (1:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-12@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T202000Z
+DTEND:20261201T203500Z
+SUMMARY:Technical Interview - Email (1:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-12@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T204000Z
+DTEND:20261201T205500Z
+SUMMARY:Internal Sprint Sync - Reschedule (1:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-13@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T210000Z
+DTEND:20261201T211500Z
+SUMMARY:Client Sync - Join Online (2:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-13@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T212000Z
+DTEND:20261201T213500Z
+SUMMARY:Technical Interview - Email (2:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-13@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T214000Z
+DTEND:20261201T215500Z
+SUMMARY:Internal Sprint Sync - Reschedule (2:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-14@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T220000Z
+DTEND:20261201T221500Z
+SUMMARY:Client Sync - Join Online (3:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-14@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T222000Z
+DTEND:20261201T223500Z
+SUMMARY:Technical Interview - Email (3:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-14@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T224000Z
+DTEND:20261201T225500Z
+SUMMARY:Internal Sprint Sync - Reschedule (3:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-15@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T230000Z
+DTEND:20261201T231500Z
+SUMMARY:Client Sync - Join Online (4:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-15@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T232000Z
+DTEND:20261201T233500Z
+SUMMARY:Technical Interview - Email (4:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-15@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261201T234000Z
+DTEND:20261201T235500Z
+SUMMARY:Internal Sprint Sync - Reschedule (4:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-16@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T000000Z
+DTEND:20261202T001500Z
+SUMMARY:Client Sync - Join Online (5:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-16@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T002000Z
+DTEND:20261202T003500Z
+SUMMARY:Technical Interview - Email (5:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-16@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T004000Z
+DTEND:20261202T005500Z
+SUMMARY:Internal Sprint Sync - Reschedule (5:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-17@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T010000Z
+DTEND:20261202T011500Z
+SUMMARY:Client Sync - Join Online (6:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-17@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T012000Z
+DTEND:20261202T013500Z
+SUMMARY:Technical Interview - Email (6:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-17@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T014000Z
+DTEND:20261202T015500Z
+SUMMARY:Internal Sprint Sync - Reschedule (6:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-18@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T020000Z
+DTEND:20261202T021500Z
+SUMMARY:Client Sync - Join Online (7:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-18@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T022000Z
+DTEND:20261202T023500Z
+SUMMARY:Technical Interview - Email (7:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-18@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T024000Z
+DTEND:20261202T025500Z
+SUMMARY:Internal Sprint Sync - Reschedule (7:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-19@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T030000Z
+DTEND:20261202T031500Z
+SUMMARY:Client Sync - Join Online (8:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-19@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T032000Z
+DTEND:20261202T033500Z
+SUMMARY:Technical Interview - Email (8:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-19@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T034000Z
+DTEND:20261202T035500Z
+SUMMARY:Internal Sprint Sync - Reschedule (8:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-20@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T040000Z
+DTEND:20261202T041500Z
+SUMMARY:Client Sync - Join Online (9:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-20@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T042000Z
+DTEND:20261202T043500Z
+SUMMARY:Technical Interview - Email (9:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-20@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T044000Z
+DTEND:20261202T045500Z
+SUMMARY:Internal Sprint Sync - Reschedule (9:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-21@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T050000Z
+DTEND:20261202T051500Z
+SUMMARY:Client Sync - Join Online (10:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-21@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T052000Z
+DTEND:20261202T053500Z
+SUMMARY:Technical Interview - Email (10:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-21@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T054000Z
+DTEND:20261202T055500Z
+SUMMARY:Internal Sprint Sync - Reschedule (10:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-22@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T060000Z
+DTEND:20261202T061500Z
+SUMMARY:Client Sync - Join Online (11:30 AM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-22@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T062000Z
+DTEND:20261202T063500Z
+SUMMARY:Technical Interview - Email (11:30 AM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-22@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T064000Z
+DTEND:20261202T065500Z
+SUMMARY:Internal Sprint Sync - Reschedule (11:30 AM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-23@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T070000Z
+DTEND:20261202T071500Z
+SUMMARY:Client Sync - Join Online (12:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-23@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T072000Z
+DTEND:20261202T073500Z
+SUMMARY:Technical Interview - Email (12:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-23@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T074000Z
+DTEND:20261202T075500Z
+SUMMARY:Internal Sprint Sync - Reschedule (12:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-24@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T080000Z
+DTEND:20261202T081500Z
+SUMMARY:Client Sync - Join Online (1:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-24@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T082000Z
+DTEND:20261202T083500Z
+SUMMARY:Technical Interview - Email (1:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-24@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T084000Z
+DTEND:20261202T085500Z
+SUMMARY:Internal Sprint Sync - Reschedule (1:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-online-25@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T090000Z
+DTEND:20261202T091500Z
+SUMMARY:Client Sync - Join Online (2:30 PM)
+LOCATION:https://meet.google.com/dayshield-demo
+DESCRIPTION:Online-capable meeting (tests suggest_online_join).
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-email-25@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T092000Z
+DTEND:20261202T093500Z
+SUMMARY:Technical Interview - Email (2:30 PM)
+LOCATION:Bengaluru Tech Park
+DESCRIPTION:External interview with guest (tests send_email / create_email_draft).
+ATTENDEE;CN=Demo Guest:mailto:catmog98931@gmail.com
+END:VEVENT
+BEGIN:VEVENT
+UID:dayshield-fresh-resched-25@dayshield.local
+DTSTAMP:20261201T074300Z
+DTSTART:20261202T094000Z
+DTEND:20261202T095500Z
+SUMMARY:Internal Sprint Sync - Reschedule (2:30 PM)
+LOCATION:Campus Cafe
+DESCRIPTION:Flexible internal meeting (tests reschedule_event).
+END:VEVENT
+END:VCALENDAR
