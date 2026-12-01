@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -16,7 +17,11 @@
       --amber: #f59e0b;
       --red: #ef4444;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -25,54 +30,185 @@
       line-height: 1.45;
       padding: 20px;
     }
-    .container { max-width: 1120px; margin: 0 auto; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
     header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
-    h1 { margin: 0; font-size: 1.4rem; }
-    .sub { color: var(--muted); font-size: 0.9rem; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
     }
-    .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: #c7d2fe; }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
-    input, select {
-      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
-      background: #0d1324; color: var(--text); font-size: 0.9rem; margin-bottom: 10px;
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      color: #c7d2fe;
     }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0d1324;
+      color: var(--text);
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+
     button {
-      border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600;
-      cursor: pointer; font-size: 0.88rem; color: #fff; background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: #fff;
+      background: var(--accent);
     }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-green { background: var(--green); }
-    .btn-amber { background: var(--amber); color: #111; }
-    .btn-red { background: var(--red); }
-    .btn-ghost { background: #1e293b; border: 1px solid var(--border); }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-green {
+      background: var(--green);
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      color: #111;
+    }
+
+    .btn-red {
+      background: var(--red);
+    }
+
+    .btn-ghost {
+      background: #1e293b;
+      border: 1px solid var(--border);
+    }
+
     .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
-      background: #1e293b; color: var(--text);
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #1e293b;
+      color: var(--text);
     }
-    .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
-    .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
-    .badge.err { background: rgba(239,68,68,0.18); color: #f87171; }
+
+    .badge.ok {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+    }
+
+    .badge.warn {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+    }
+
+    .badge.err {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+    }
+
     pre {
-      background: #0a0f1d; border: 1px solid var(--border); border-radius: 6px;
-      padding: 10px; overflow-x: auto; font-size: 0.8rem; max-height: 260px; margin: 8px 0 0;
+      background: #0a0f1d;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      max-height: 260px;
+      margin: 8px 0 0;
     }
+
     .action-item {
-      border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
       background: #0f1628;
     }
-    .action-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .small { font-size: 0.82rem; color: var(--muted); }
-    .status-bar { padding: 8px 12px; border-radius: 6px; background: #10172b; border: 1px solid var(--border); margin-bottom: 16px; font-size: 0.88rem; }
+
+    .action-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .small {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .status-bar {
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #10172b;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
     <header>
@@ -336,4 +472,5 @@
     loadCalendar();
   </script>
 </body>
+
 </html>
