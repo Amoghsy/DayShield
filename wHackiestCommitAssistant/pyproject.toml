@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whackiest-commit-assistant"
+version = "0.1.0"
+description = "Intelligent Git pre-commit classification tool for wHACKiest Brownie Challenge 1"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+whackiest = "src.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

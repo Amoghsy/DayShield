@@ -1,0 +1,1 @@
+"""wHACKiest Commit Assistant package."""

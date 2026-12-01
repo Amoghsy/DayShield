@@ -1,0 +1,3 @@
+#!/bin/sh
+# wHACKiest Commit Assistant Hook (template)
+python -m src.cli hook-prepare-commit-msg "$@"
