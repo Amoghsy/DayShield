@@ -99,14 +99,25 @@ async def execute_and_persist_analysis(
             )
         )
 
-    # Deterministically validate and persist every proposed recovery action
+    # Deterministically validate, deduplicate, and persist every proposed recovery action
     if result.recovery_plan:
         data_source = (
             result.commute_assessment.data_source
             if result.commute_assessment
             else ("simulated" if result.simulation_mode else "estimated")
         )
+        seen_signatures: set[tuple[str, str | None, str | None, str | None]] = set()
         for proposed in result.recovery_plan.recovery_plan:
+            sig = (
+                proposed.action_type,
+                proposed.event_id,
+                proposed.parameters.get("recipient"),
+                proposed.parameters.get("new_start_time"),
+            )
+            if sig in seen_signatures:
+                continue
+            seen_signatures.add(sig)
+
             outcome = validate_action(
                 proposed,
                 result.commute_assessment,

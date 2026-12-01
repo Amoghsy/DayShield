@@ -8,6 +8,7 @@ from google.adk.models.base_llm import BaseLlm
 from app.agents.llm_factory import resolve_llm
 from app.agents.prompts import SCHEDULE_AGENT_INSTRUCTION
 from app.api.schemas.analysis import ScheduleAssessment
+from app.integrations.gmail_client import GmailDraftClient
 from app.integrations.google_calendar import GoogleCalendarClient
 from app.mcp_servers.client import create_dayshield_mcp_toolset
 
@@ -16,12 +17,16 @@ def get_today_schedule_context(
     estimated_delay_minutes: int = 25,
     scenario: str = "scenario_a",
 ) -> dict:
-    """Retrieve today's calendar events and free slots.
+    """Retrieve today's calendar events, free slots, and schedule-relevant Gmail updates.
 
-    Uses Google Calendar API when OAuth is connected, falling back to clearly
-    labeled sample data when unavailable.
+    Uses Google Calendar & Gmail APIs when OAuth is connected and permitted,
+    falling back to clearly labeled sample/simulated data when unavailable.
     """
     raw = GoogleCalendarClient().get_today_events(scenario=scenario)
+    gmail_res = GmailDraftClient().fetch_schedule_relevant_emails(
+        simulation_enabled=(scenario == "combined"),
+        scenario=scenario,
+    )
     events = []
     for ev in raw.get("events", []):
         ev_copy = dict(ev)
@@ -42,6 +47,8 @@ def get_today_schedule_context(
         "oauth_connected": raw.get("oauth_connected", False),
         "events": events,
         "free_slots": raw.get("free_slots", []),
+        "gmail_updates": gmail_res.get("messages", []),
+        "gmail_data_source": gmail_res.get("data_source", "unavailable"),
     }
 
 

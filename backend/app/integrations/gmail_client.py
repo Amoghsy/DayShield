@@ -88,3 +88,115 @@ class GmailDraftClient:
             "recipient": recipient,
             "subject": subject,
         }
+
+    def fetch_schedule_relevant_emails(
+        self,
+        *,
+        simulation_enabled: bool = False,
+        scenario: str = "scenario_a",
+    ) -> dict[str, Any]:
+        """Retrieve schedule-relevant emails when gmail.readonly is permitted.
+
+        Never silently expands OAuth scopes. If gmail.readonly is missing or OAuth
+        is disconnected, reports the missing scope clearly and returns sample data
+        only in simulation mode.
+        """
+        if simulation_enabled and scenario == "combined":
+            return {
+                "ok": True,
+                "data_source": "simulated",
+                "oauth_read_permitted": False,
+                "messages": [
+                    {
+                        "message_id": "sim_gmail_001",
+                        "sender": "client.lead@acmecorp.com",
+                        "subject": "Room & Time Note: Client Project Review",
+                        "snippet": "Please try to arrive by 09:00 sharp; we can share a Meet link if delayed.",
+                        "detected_signal": "meeting_change",
+                        "actionable": True,
+                    }
+                ],
+            }
+
+        creds = oauth_manager.get_credentials()
+        if creds is None:
+            return {
+                "ok": False,
+                "data_source": "unavailable",
+                "oauth_read_permitted": False,
+                "missing_scope": "https://www.googleapis.com/auth/gmail.readonly",
+                "messages": [],
+                "note": "Google OAuth not connected.",
+            }
+
+        granted = set(creds.scopes or [])
+        if "https://www.googleapis.com/auth/gmail.readonly" not in granted:
+            return {
+                "ok": False,
+                "data_source": "unavailable",
+                "oauth_read_permitted": False,
+                "missing_scope": "https://www.googleapis.com/auth/gmail.readonly",
+                "messages": [],
+                "note": "gmail.readonly scope is not granted; cannot read inbox without user consent.",
+            }
+
+        try:
+            service = build("gmail", "v1", credentials=creds, cache_discovery=False)
+            resp = (
+                service.users()
+                .messages()
+                .list(
+                    userId="me",
+                    q="meeting OR schedule OR rescheduled OR urgent OR deadline",
+                    maxResults=5,
+                )
+                .execute()
+            )
+            msgs = resp.get("messages", [])
+            parsed = []
+            for m in msgs:
+                detail = (
+                    service.users()
+                    .messages()
+                    .get(userId="me", id=m["id"], format="metadata", metadataHeaders=["Subject", "From"])
+                    .execute()
+                )
+                headers = {h["name"]: h["value"] for h in detail.get("payload", {}).get("headers", [])}
+                subj = headers.get("Subject", "")
+                snippet = detail.get("snippet", "")
+                text_low = (subj + " " + snippet).lower()
+                if any(k in text_low for k in ("rescheduled", "moved", "cancelled", "meeting")):
+                    sig = "meeting_change"
+                    actionable = True
+                elif any(k in text_low for k in ("urgent", "asap", "deadline")):
+                    sig = "deadline"
+                    actionable = True
+                else:
+                    sig = "informational"
+                    actionable = False
+
+                parsed.append(
+                    {
+                        "message_id": m["id"],
+                        "sender": headers.get("From", ""),
+                        "subject": subj,
+                        "snippet": snippet[:180],
+                        "detected_signal": sig,
+                        "actionable": actionable,
+                    }
+                )
+            return {
+                "ok": True,
+                "data_source": "live",
+                "oauth_read_permitted": True,
+                "messages": parsed,
+            }
+        except Exception as exc:
+            logger.warning("Gmail inbox read failed: %s", exc)
+            return {
+                "ok": False,
+                "data_source": "unavailable",
+                "oauth_read_permitted": True,
+                "error": str(exc),
+                "messages": [],
+            }

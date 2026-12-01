@@ -11,18 +11,21 @@ DataSourceType = Literal["live", "estimated", "simulated", "sample"]
 
 
 class Coordinates(BaseModel):
-    """Geographic coordinates (latitude, longitude)."""
+    """Geographic coordinates (latitude, longitude) with source and freshness."""
 
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
     label: str = Field(default="", description="Optional human-readable location name")
+    source: Literal["device_gps", "manual", "default"] = "manual"
+    timestamp: str | None = None
+    accuracy_meters: float | None = Field(default=None, ge=0)
 
 
 class SimulationConfig(BaseModel):
     """Optional simulation parameters for deterministic hackathon demos."""
 
     enabled: bool = False
-    scenario: Literal["scenario_a", "scenario_b", "scenario_c", "custom"] = "scenario_a"
+    scenario: Literal["scenario_a", "scenario_b", "scenario_c", "combined", "custom"] = "scenario_a"
     added_delay_minutes: int = Field(default=25, ge=0, le=240)
     weather_condition: str = Field(default="Moderate rain")
 

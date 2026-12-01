@@ -21,18 +21,18 @@ router = APIRouter(prefix="/api/simulation", tags=["Simulation"])
 class SimulationRunRequest(BaseModel):
     """Request body for running a named simulation scenario."""
 
-    scenario: Literal["scenario_a", "scenario_b", "scenario_c"] = "scenario_a"
+    scenario: Literal["scenario_a", "scenario_b", "scenario_c", "combined"] = "scenario_a"
 
 
 @router.post(
     "/run",
     response_model=AnalysisResultResponse,
     status_code=status.HTTP_200_OK,
-    summary="Run a preconfigured simulation scenario (A, B, or C)",
+    summary="Run a preconfigured simulation scenario (A, B, C, or combined)",
 )
 async def run_simulation(
     body: SimulationRunRequest | None = None,
-    scenario: Literal["scenario_a", "scenario_b", "scenario_c"] | None = Query(
+    scenario: Literal["scenario_a", "scenario_b", "scenario_c", "combined"] | None = Query(
         default=None, description="Optional scenario query override"
     ),
     db: Session = Depends(get_db),
