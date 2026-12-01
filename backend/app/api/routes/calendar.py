@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Query
+from fastapi.responses import Response
 
 from app.integrations.google_calendar import GoogleCalendarClient
+from app.services.ics_generator import build_demo_ics_content
 
 router = APIRouter(prefix="/api/calendar", tags=["Calendar"])
 
@@ -17,3 +19,16 @@ async def get_today_calendar(
     """Return calendar events via Google Calendar API or clearly labeled sample data."""
     client = GoogleCalendarClient()
     return client.get_today_events(scenario=scenario, target_date=date)
+
+
+@router.get("/demo-ics", summary="Download RFC 5545 Google Calendar test events (.ics)")
+async def download_demo_ics() -> Response:
+    """Generate and return a downloadable .ics file relative to current Asia/Kolkata time."""
+    ics_content, _ = build_demo_ics_content()
+    return Response(
+        content=ics_content,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="DayShield_Live_Test_Events.ics"'
+        },
+    )

@@ -31,6 +31,15 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/integrations/google/callback"
 
+    # Optional Live Weather Provider
+    openweather_api_key: str = ""
+
+    # WhatsApp Test API / Cloud API
+    whatsapp_test_mode: bool = True
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v20.0"
+
     # Database (Phase 4)
     database_url: str = "sqlite:///./dayshield.db"
 

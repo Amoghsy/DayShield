@@ -30,6 +30,13 @@ async def get_integrations_status() -> dict:
             "available": True,
             "requires_key": False,
         },
+        "openweathermap": {
+            "configured": bool(settings.openweather_api_key),
+        },
+        "whatsapp": {
+            "test_mode": settings.whatsapp_test_mode,
+            "cloud_api_configured": bool(settings.whatsapp_access_token and settings.whatsapp_phone_number_id),
+        },
         "google_oauth": google_status,
     }
 

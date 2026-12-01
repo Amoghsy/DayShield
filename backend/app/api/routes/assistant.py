@@ -13,6 +13,7 @@ from app.database.database import get_db
 from app.integrations.gmail_client import GmailDraftClient
 from app.integrations.whatsapp_client import WhatsAppClient
 from app.services.audit_service import record_audit
+from app.services.disruption_engine import RealtimeContextRequest, evaluate_realtime_context
 from app.services.dynamic_scenario_service import detect_dynamic_scenarios
 
 router = APIRouter(prefix="/api/assistant", tags=["Proactive Assistant"])
@@ -35,6 +36,12 @@ class DispatchCommunicationRequest(BaseModel):
     subject: str = "Possible Delay Due to Travel Disruption"
     body: str
     approved_by_user: bool = False
+
+
+@router.post("/evaluate", summary="Evaluate real-time or controlled-simulation disruption context")
+async def evaluate_realtime_endpoint(body: RealtimeContextRequest) -> dict:
+    """Evaluate real-time location, calendar, weather, and routing/traffic evidence."""
+    return await evaluate_realtime_context(body)
 
 
 @router.post("/detect", summary="Dynamically detect disruptions from Calendar, Weather, OSRM, and Gmail")

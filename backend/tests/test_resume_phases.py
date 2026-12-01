@@ -429,3 +429,138 @@ def test_approval_recipient_override_binds_to_token(monkeypatch):
         assert result["recipient"] == "+919900112233"
         assert result["status"] in ("sent_test_mode", "sent")
 
+
+def test_realtime_context_location_denied_and_controlled_simulation(monkeypatch):
+    """Verify location-denied handling, normal live route, and controlled simulation modes."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Kolkata")
+    future_start = (datetime.now(tz) + timedelta(minutes=40)).isoformat()
+    future_end = (datetime.now(tz) + timedelta(minutes=90)).isoformat()
+
+    monkeypatch.setattr(
+        "app.services.disruption_engine.GoogleCalendarClient.get_today_events",
+        lambda self, **kwargs: {
+            "data_source": "sample",
+            "events": [
+                {
+                    "event_id": "fut_1",
+                    "title": "Upcoming Lecture",
+                    "start_time": future_start,
+                    "end_time": future_end,
+                    "location": "MSRIT Main Block",
+                    "is_online": False,
+                    "can_join_online": False,
+                    "event_category": "examination",
+                    "attendees": [],
+                }
+            ],
+        },
+    )
+
+    async def _fake_weather(self, lat, lon):
+        return {
+            "ok": True,
+            "provider": "open_meteo",
+            "data_source": "live",
+            "fetched_at": datetime.now(tz).isoformat(),
+            "condition": "Clear sky",
+            "weather_risk": "low",
+            "weather_evidence": "Clear/normal travel weather: Clear sky.",
+            "summary": "Clear sky, 26°C",
+        }
+
+    async def _fake_routes(self, o_lat, o_lon, d_lat, d_lon, alternatives=True):
+        return {
+            "ok": True,
+            "provider": "osrm",
+            "data_source": "estimated",
+            "traffic_data_available": False,
+            "fetched_at": datetime.now(tz).isoformat(),
+            "baseline_travel_minutes": 15,
+            "current_estimated_travel_minutes": 15,
+            "traffic_delay_minutes": None,
+            "routes": [{"route_id": "osrm_route_1", "duration_minutes": 15, "distance_km": 6.2}],
+            "disclaimer": "OSRM route estimate only.",
+            "limitation": "OSRM provides route-estimate duration only; live traffic incidents are unavailable.",
+        }
+
+    monkeypatch.setattr("app.services.disruption_engine.WeatherClient.get_current_weather", _fake_weather)
+    monkeypatch.setattr("app.services.disruption_engine.RoutesClient.get_routes", _fake_routes)
+
+    with TestClient(app) as client:
+        # 1. Location permission denied without manual origin
+        denied = client.post(
+            "/api/assistant/evaluate",
+            json={"location_permission_status": "denied", "location_source": "unset"},
+        )
+        assert denied.status_code == 200
+        d_json = denied.json()
+        assert d_json["origin"]["available"] is False
+        assert any("denied" in note.lower() for note in d_json["limitation_notes"])
+
+        # 2. Normal route with no disruption
+        normal = client.post(
+            "/api/assistant/evaluate",
+            json={
+                "origin_latitude": 12.9716,
+                "origin_longitude": 77.5946,
+                "origin_label": "Permitted GPS",
+                "location_permission_status": "granted",
+                "location_source": "device_gps",
+                "destination_latitude": 13.0306,
+                "destination_longitude": 77.5649,
+                "destination_label": "MSRIT Main Block",
+                "required_buffer_minutes": 10,
+            },
+        )
+        assert normal.status_code == 200
+        n_json = normal.json()
+        assert n_json["mode"] == "live"
+        assert n_json["disruption_severity"] == "none"
+        assert n_json["traffic_delay_minutes"] is None  # OSRM does not invent traffic
+
+        # 3. Controlled simulation: combined traffic + heavy rain
+        sim = client.post(
+            "/api/assistant/evaluate",
+            json={
+                "origin_latitude": 12.9716,
+                "origin_longitude": 77.5946,
+                "location_permission_status": "granted",
+                "location_source": "device_gps",
+                "destination_latitude": 13.0306,
+                "destination_longitude": 77.5649,
+                "required_buffer_minutes": 15,
+                "simulation": {
+                    "enabled": True,
+                    "traffic_delay_minutes": 20,
+                    "weather_condition": "Heavy rain",
+                    "weather_penalty_minutes": 15,
+                    "make_unreachable": False,
+                },
+            },
+        )
+        assert sim.status_code == 200
+        s_json = sim.json()
+        assert s_json["mode"] == "controlled_simulation"
+        assert s_json["traffic_delay_minutes"] == 20
+        assert s_json["current_estimated_travel_minutes"] == 50  # 15 + 20 + 15
+        assert s_json["predicted_lateness_minutes"] > 0
+        assert s_json["disruption_severity"] in ("high", "critical", "medium")
+
+
+def test_demo_ics_download_and_rfc5545_structure():
+    """Verify GET /api/calendar/demo-ics returns valid RFC 5545 calendar with 5 events."""
+    with TestClient(app) as client:
+        resp = client.get("/api/calendar/demo-ics")
+        assert resp.status_code == 200
+        assert "text/calendar" in resp.headers.get("content-type", "")
+        text = resp.text
+        assert "BEGIN:VCALENDAR" in text
+        assert "END:VCALENDAR" in text
+        assert "TZID:Asia/Kolkata" in text
+        assert text.count("BEGIN:VEVENT") == 5
+        assert text.count("END:VEVENT") == 5
+        assert "UID:dayshield-demo-lecture-001@dayshield.local" in text
+

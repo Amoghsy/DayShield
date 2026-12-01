@@ -113,7 +113,7 @@
           <h2 style="margin:0;">A. Today's Schedule (Google Calendar)</h2>
           <div class="row">
             <input id="calDate" type="date" style="width:auto; margin:0; padding:5px 8px;" onchange="loadCalendar()" />
-            <button type="button" onclick="setDemoIcsDate()">2026-12-03</button>
+            <a href="/api/calendar/demo-ics" download="DayShield_Live_Test_Events.ics" style="text-decoration:none;"><button type="button">Download Test .ics</button></a>
             <button type="button" onclick="loadCalendar()">Refresh</button>
           </div>
         </div>
@@ -135,26 +135,19 @@
           <div style="flex:1; min-width:110px;"><label>Buffer (mins)</label><input id="prefBuffer" type="number" value="15" /></div>
         </div>
         <div class="row">
-          <div style="flex:1; min-width:180px;"><label>Starting Location (Name / Address)</label><input id="origLabel" value="Bengaluru, India" /></div>
-          <div style="flex:1; min-width:180px;"><label>Weather (Open-Meteo / Manual)</label>
-            <select id="manualWeather">
-              <option value="">Use Live Open-Meteo</option>
-              <option value="Clear sky">Clear sky (Manual)</option>
-              <option value="Light rain">Light rain (Manual)</option>
-              <option value="Moderate rain">Moderate rain (Manual)</option>
-              <option value="Heavy rain">Heavy rain (Manual)</option>
-              <option value="Thunderstorm">Thunderstorm (Manual)</option>
-            </select>
-          </div>
+          <div style="flex:1; min-width:180px;"><label>Starting Location (Name / Address)</label><input id="origLabel" placeholder="Grant GPS or enter starting location" /></div>
+          <div style="flex:1; min-width:180px;"><label>Destination (Event Venue or Custom)</label><input id="destLabel" placeholder="e.g. MSRIT Innovation Lab, Bengaluru" /></div>
         </div>
         <div class="row" style="margin-bottom:8px;">
-          <button type="button" onclick="captureGps()">Use Browser GPS</button>
-          <button type="button" onclick="setPreferredLocation()">Geocode &amp; Save Origin</button>
+          <button type="button" onclick="captureGps()">Grant Browser GPS</button>
+          <button type="button" onclick="setPreferredLocation()">Set Manual Origin</button>
+          <button type="button" onclick="setDestinationLocation()">Set Destination</button>
           <button type="button" onclick="savePreferences()">Save Preferences</button>
-          <button type="button" onclick="loadWeather(true)">Refresh Weather</button>
+          <button type="button" onclick="refreshLocationAndWeather()">Refresh Location &amp; Weather</button>
         </div>
-        <div id="locTag" class="small">Origin: default (Bengaluru)</div>
-        <div id="weatherTag" class="small">Weather: loading Open-Meteo...</div>
+        <div id="locTag" class="small">Origin: <span class="badge warn">unset</span> (permission: unset)</div>
+        <div id="destTag" class="small">Destination: <span class="badge warn">unset</span></div>
+        <div id="weatherTag" class="small">Weather: waiting for origin location...</div>
       </div>
     </div>
 
@@ -164,32 +157,52 @@
       <div id="integrationGrid" class="grid-4"></div>
     </div>
 
-    <!-- C. DETECTED DISRUPTIONS + D. AGENT PIPELINE -->
+    <!-- C. LIVE ANALYSIS & CONTROLLED SIMULATION MODE -->
     <div class="grid">
       <div class="card">
         <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-          <h2 style="margin:0;">C. Detected Disruptions (Dynamic)</h2>
+          <h2 style="margin:0;">C. Real-Time Disruption Engine</h2>
           <div class="row">
-            <button class="primary" data-run-btn onclick="detectDynamic()">Detect Disruptions Now</button>
-            <button class="amber" data-run-btn onclick="startLiveAnalysis()">Run 4-Agent ADK Analysis</button>
+            <button class="primary" data-run-btn onclick="runAnalysisPipeline(false)">Run Live Analysis</button>
           </div>
         </div>
-        <div class="row" style="margin-bottom:8px;">
-          <div style="flex:1"><label>Departure (HH:MM)</label><input id="depTime" /></div>
-          <div style="flex:1"><label>Required Arrival (HH:MM)</label><input id="arrTime" /></div>
+        <div class="item-box" style="background:var(--amber-bg); border-color:#fde68a;">
+          <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+            <strong>Controlled Simulation Mode (Test Incidents)</strong>
+            <span class="badge warn">SIMULATED</span>
+          </div>
+          <div class="row">
+            <div style="flex:1; min-width:120px;"><label>Traffic Delay (mins)</label><input id="simTraffic" type="number" value="20" min="0" max="240" /></div>
+            <div style="flex:1; min-width:140px;"><label>Weather Condition</label>
+              <select id="simWeather">
+                <option value="">None</option>
+                <option value="Heavy rain" selected>Heavy rain</option>
+                <option value="Thunderstorm">Thunderstorm</option>
+                <option value="Fog">Fog</option>
+              </select>
+            </div>
+            <div style="flex:1; min-width:120px;"><label>Weather Penalty (mins)</label><input id="simWeatherMins" type="number" value="10" min="0" max="180" /></div>
+          </div>
+          <div class="row" style="justify-content:space-between;">
+            <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text);">
+              <input id="simUnreachable" type="checkbox" style="width:auto; margin:0;" /> Make next meeting unreachable
+            </label>
+            <button class="amber" data-run-btn onclick="runAnalysisPipeline(true)">Simulate Location/Weather Disruption</button>
+          </div>
         </div>
-        <div id="detectedList" class="small">Click <strong>Detect Disruptions Now</strong> to evaluate Calendar, Weather, OSRM, and Gmail.</div>
+        <div id="detectedList" class="small">Click <strong>Run Live Analysis</strong> for real conditions, or <strong>Simulate Location/Weather Disruption</strong> to test recovery immediately.</div>
       </div>
 
       <div class="card">
         <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-          <h2 style="margin:0;">D. Agent Pipeline</h2>
+          <h2 style="margin:0;">D. Agent Pipeline (Context &rarr; Commute &rarr; Schedule &rarr; Priority &rarr; Recovery)</h2>
           <button onclick="refreshAgentStatus()">Refresh Agents</button>
         </div>
         <div id="agentGrid" class="grid-4">
-          <div class="small">Run 4-Agent ADK Analysis to inspect agent statuses.</div>
+          <div class="small">Run Live Analysis or Controlled Simulation to inspect agent statuses.</div>
         </div>
-        <pre id="findingsPre">No ADK agent analysis run yet.</pre>
+        <div id="recoverySummaryBox" class="small" style="margin-top:8px;"></div>
+        <pre id="findingsPre">No analysis run yet.</pre>
       </div>
     </div>
 
@@ -222,8 +235,12 @@
       busy: false,
       analysisId: null,
       tokens: {},
-      origin: { latitude: 12.9716, longitude: 77.5946, source: "default", label: "Bengaluru, India" },
-      nextEventLocation: "DSATM Campus, Bengaluru",
+      origin: null,
+      locationPermission: "unset",
+      locationSource: "unset",
+      locationTimestamp: null,
+      destination: null,
+      nextEvent: null,
     };
 
     function esc(val) {
@@ -260,16 +277,8 @@
     (function initDefaults() {
       const now = new Date();
       const pad = n => String(n).padStart(2, "0");
-      const arr = new Date(now.getTime() + 15 * 60000);
       document.getElementById("calDate").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-      document.getElementById("depTime").value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      document.getElementById("arrTime").value = `${pad(arr.getHours())}:${pad(arr.getMinutes())}`;
     })();
-
-    function setDemoIcsDate() {
-      document.getElementById("calDate").value = "2026-12-03";
-      loadCalendar();
-    }
 
     async function loadCalendar() {
       const box = document.getElementById("calendarBox");
@@ -278,7 +287,11 @@
         const data = await apiFetch(`/api/calendar/today?date=${encodeURIComponent(dt)}`);
         const src = data.data_source || "sample";
         const events = data.events || [];
-        if (events.length && events[0].location) state.nextEventLocation = events[0].location;
+        const firstPhysical = events.find(e => e.location && !e.is_online);
+        if (firstPhysical && !document.getElementById("destLabel").value.trim()) {
+          document.getElementById("destLabel").value = firstPhysical.location;
+        }
+        state.nextEvent = events[0] || null;
         box.innerHTML = `<div style="margin-bottom:8px;"><span class="badge ${src === 'live' ? 'ok' : 'warn'}">source: ${esc(src)}</span> (${events.length} event(s) for ${esc(dt)})</div>` +
           (events.length
             ? events.map(e => `
@@ -303,8 +316,8 @@
         const cards = [
           { title: "Backend API", badge: health.status === "ok" ? "Connected" : "Unavailable", cls: health.status === "ok" ? "ok" : "err" },
           { title: "Gemini AI", badge: ints.gemini?.configured ? `Connected (${ints.gemini.model})` : "Not Configured (Fallback Ready)", cls: ints.gemini?.configured ? "ok" : "warn" },
-          { title: "Google OAuth / Calendar / Gmail", badge: ints.google_oauth?.connected ? "Connected" : "Not Connected (Sample Fallback)", cls: ints.google_oauth?.connected ? "ok" : "warn" },
-          { title: "OSRM & Open-Meteo", badge: (ints.osrm?.available && ints.open_meteo?.available) ? "Available (Baseline + Live Weather)" : "Unavailable", cls: "info" },
+          { title: "Google Calendar & Gmail", badge: ints.google_oauth?.connected ? "Connected" : "Not Connected (Demo Fallback)", cls: ints.google_oauth?.connected ? "ok" : "warn" },
+          { title: "Routing & Weather", badge: `OSRM Route Estimate + ${ints.openweathermap?.configured ? "OpenWeatherMap" : "Open-Meteo"}`, cls: "info" },
         ];
         grid.innerHTML = cards.map(c => `
           <div class="item-box" style="margin:0;">
@@ -325,35 +338,84 @@
       }
     }
 
-    function captureGps() {
+    function renderLocationTag() {
       const tag = document.getElementById("locTag");
-      if (!navigator.geolocation) { tag.textContent = "Browser GPS unsupported."; return; }
+      if (!state.origin) {
+        tag.innerHTML = `Origin: <span class="badge warn">${esc(state.locationPermission)}</span> (no coordinates set)`;
+        return;
+      }
+      tag.innerHTML = `Origin: <span class="badge ok">${esc(state.locationSource)}</span> ${esc(state.origin.label)} (${state.origin.latitude.toFixed(4)}, ${state.origin.longitude.toFixed(4)}) &bull; perm: ${esc(state.locationPermission)} &bull; updated: ${esc(state.locationTimestamp || "")}`;
+    }
+
+    function captureGps() {
+      if (!navigator.geolocation) {
+        state.locationPermission = "denied";
+        renderLocationTag();
+        setStatus("Browser geolocation unsupported; please enter a manual starting location.", "err");
+        return;
+      }
+      setStatus("Requesting browser geolocation permission...");
       navigator.geolocation.getCurrentPosition(
         async pos => {
-          state.origin = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, source: "device_gps", label: "Device GPS" };
+          const ts = new Date().toISOString();
+          state.locationPermission = "granted";
+          state.locationSource = "device_gps";
+          state.locationTimestamp = ts;
+          state.origin = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, source: "device_gps", label: "Browser GPS", timestamp: ts };
           document.getElementById("origLabel").value = `Device GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
-          tag.textContent = `Origin: device_gps (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
+          renderLocationTag();
           await apiFetch("/api/location/update", { method: "POST", body: JSON.stringify(state.origin) }).catch(() => {});
-          loadWeather(true);
+          await loadWeather(true);
+          setStatus("Browser GPS location granted & updated.", "ok");
         },
-        err => { tag.textContent = `GPS denied/unavailable (${err.message}).`; },
+        err => {
+          state.locationPermission = "denied";
+          renderLocationTag();
+          setStatus(`Location permission denied (${err.message}). Enter a manual starting location.`, "err");
+        },
         { timeout: 8000 }
       );
     }
 
     async function setPreferredLocation() {
       const label = document.getElementById("origLabel").value.trim();
-      if (label.length < 2) { setStatus("Enter a location name.", "err"); return; }
+      if (label.length < 2) { setStatus("Enter a starting location name.", "err"); return; }
       try {
         const geo = await apiFetch(`/api/location/geocode?query=${encodeURIComponent(label)}`);
-        state.origin = { latitude: geo.latitude, longitude: geo.longitude, source: "manual", label: geo.label };
-        document.getElementById("locTag").textContent = `Origin: ${label} (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`;
+        const ts = new Date().toISOString();
+        state.locationPermission = "manual";
+        state.locationSource = "manual";
+        state.locationTimestamp = ts;
+        state.origin = { latitude: geo.latitude, longitude: geo.longitude, source: "manual", label: geo.label, timestamp: ts };
+        renderLocationTag();
         await apiFetch("/api/location/update", { method: "POST", body: JSON.stringify(state.origin) });
-        loadWeather(true);
-        setStatus(`Origin set to ${geo.label}.`, "ok");
+        await loadWeather(true);
+        setStatus(`Manual origin set to ${geo.label}.`, "ok");
       } catch (err) {
-        setStatus(`Geocode failed: ${err.message}`, "err");
+        setStatus(`Origin geocode failed: ${err.message}`, "err");
       }
+    }
+
+    async function setDestinationLocation() {
+      const label = document.getElementById("destLabel").value.trim();
+      if (label.length < 2) { setStatus("Enter a destination name.", "err"); return; }
+      try {
+        const geo = await apiFetch(`/api/location/geocode?query=${encodeURIComponent(label)}`);
+        state.destination = { latitude: geo.latitude, longitude: geo.longitude, label: geo.label };
+        document.getElementById("destTag").innerHTML = `Destination: <span class="badge info">geocoded</span> ${esc(geo.label)} (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`;
+        setStatus(`Destination set to ${geo.label}.`, "ok");
+      } catch (err) {
+        setStatus(`Destination geocode failed: ${err.message}`, "err");
+      }
+    }
+
+    async function refreshLocationAndWeather() {
+      if (!state.origin) {
+        captureGps();
+        return;
+      }
+      await loadWeather(true);
+      setStatus("Weather refreshed for current origin.", "ok");
     }
 
     async function savePreferences() {
@@ -362,9 +424,9 @@
           method: "PUT",
           body: JSON.stringify({
             user_name: document.getElementById("prefName").value.trim() || "Amogh",
-            home_label: state.origin.label,
-            home_latitude: state.origin.latitude,
-            home_longitude: state.origin.longitude,
+            home_label: state.origin?.label || document.getElementById("origLabel").value.trim() || "Unset",
+            home_latitude: state.origin?.latitude ?? 12.9716,
+            home_longitude: state.origin?.longitude ?? 77.5946,
             transport_mode: document.getElementById("prefMode").value,
             normal_travel_buffer_minutes: Number(document.getElementById("prefBuffer").value || 15),
           }),
@@ -377,77 +439,123 @@
 
     async function loadWeather(useLive = true) {
       const tag = document.getElementById("weatherTag");
+      if (!state.origin) {
+        tag.innerHTML = `Weather: <span class="badge warn">waiting</span> set or grant origin location first.`;
+        return;
+      }
       try {
         const w = await apiFetch(`/api/weather/current?latitude=${state.origin.latitude}&longitude=${state.origin.longitude}&use_live=${useLive}`);
-        tag.innerHTML = `Weather: <span class="badge ${w.ok ? 'ok' : 'err'}">${esc(w.data_source)}</span> ${esc(w.summary || w.condition)}`;
+        tag.innerHTML = `Weather: <span class="badge ${w.ok ? 'ok' : 'err'}">${esc(w.provider || w.data_source)}</span> ${esc(w.summary || w.condition)} &bull; risk: <strong>${esc(w.weather_risk || "unknown")}</strong> &bull; ${esc(w.fetched_at || "")}`;
       } catch (err) {
         tag.innerHTML = `Weather: <span class="badge err">unavailable</span> ${esc(err.message)}`;
       }
     }
 
-    async function detectDynamic() {
+    async function runAnalysisPipeline(isSimulation = false) {
       if (state.busy) return;
       setBusy(true);
-      setStatus("Detecting dynamic disruptions from Calendar, Weather, OSRM, and Gmail...");
+      setStatus(isSimulation ? "Running Controlled Simulation Disruption..." : "Running Live Real-Time Analysis...");
       try {
-        const wOverride = document.getElementById("manualWeather").value || null;
-        const data = await apiFetch("/api/assistant/detect", {
+        const simPayload = isSimulation
+          ? {
+              enabled: true,
+              traffic_delay_minutes: Number(document.getElementById("simTraffic").value || 0),
+              weather_condition: document.getElementById("simWeather").value || null,
+              weather_penalty_minutes: Number(document.getElementById("simWeatherMins").value || 0),
+              make_unreachable: document.getElementById("simUnreachable").checked,
+            }
+          : { enabled: false };
+
+        const ctx = await apiFetch("/api/assistant/evaluate", {
           method: "POST",
           body: JSON.stringify({
             date: document.getElementById("calDate").value,
-            origin_latitude: state.origin.latitude,
-            origin_longitude: state.origin.longitude,
-            weather_override: wOverride,
+            origin_latitude: state.origin?.latitude ?? null,
+            origin_longitude: state.origin?.longitude ?? null,
+            origin_label: state.origin?.label ?? "",
+            location_permission_status: state.locationPermission,
+            location_source: state.locationSource,
+            location_timestamp: state.locationTimestamp,
+            destination_latitude: state.destination?.latitude ?? null,
+            destination_longitude: state.destination?.longitude ?? null,
+            destination_label: document.getElementById("destLabel").value.trim(),
+            required_buffer_minutes: Number(document.getElementById("prefBuffer").value || 15),
+            simulation: simPayload,
           }),
         });
-        const box = document.getElementById("detectedList");
-        const items = data.detected_scenarios || [];
-        box.innerHTML = items.length
-          ? items.map(s => `
-              <div class="item-box">
-                <div class="row" style="justify-content:space-between;">
-                  <strong>${esc(s.title)}</strong>
-                  <div class="row"><span class="badge ${s.urgency === 'high' ? 'err' : 'warn'}">${esc(s.urgency)}</span> <span class="badge info">${esc(s.data_source)}</span></div>
-                </div>
-                <div class="small" style="margin:4px 0;">${esc(s.trigger)}</div>
-                <div class="small"><strong>Next step:</strong> ${esc(s.recommended_next_step)}</div>
-              </div>`).join("")
-          : `<div class="badge ok">No disruptions detected for ${esc(data.date)}.</div>`;
 
-        setStatus(`Dynamic detection finished (${items.length} disruption(s) found).`, "ok");
-      } catch (err) {
-        setStatus(`Detection failed: ${err.message}`, "err");
-      } finally {
-        setBusy(false);
-      }
-    }
+        const sevCls = (ctx.disruption_severity === "critical" || ctx.disruption_severity === "high") ? "err" : (ctx.disruption_severity === "medium" ? "warn" : "ok");
+        const nextEvHtml = ctx.next_event
+          ? `<strong>Next Event:</strong> ${esc(ctx.next_event.title)} at ${esc(ctx.next_event.start_hhmm)} (in ${ctx.next_event.minutes_until_event}m) &bull; ${esc(ctx.next_event.location || "No physical location")}`
+          : `<strong>Next Event:</strong> None remaining on ${esc(ctx.date)}.`;
+        const metricsHtml = `
+          <div class="item-box">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <strong>Mode: ${esc(ctx.mode)}</strong>
+              <span class="badge ${sevCls}">Severity: ${esc(ctx.disruption_severity)}</span>
+            </div>
+            <div class="small">${nextEvHtml}</div>
+            <div class="small" style="margin-top:4px;">
+              <strong>Baseline:</strong> ${ctx.baseline_travel_minutes ?? "N/A"}m &bull;
+              <strong>Current Est:</strong> ${ctx.current_estimated_travel_minutes ?? "N/A"}m &bull;
+              <strong>Traffic Delay:</strong> ${ctx.traffic_delay_minutes !== null && ctx.traffic_delay_minutes !== undefined ? ctx.traffic_delay_minutes + "m" : "Unavailable"} &bull;
+              <strong>Weather Risk:</strong> ${esc(ctx.weather_risk)}
+            </div>
+            <div class="small" style="margin-top:4px;">
+              <strong>Predicted Arrival:</strong> ${esc(ctx.predicted_arrival_time || "N/A")} &bull;
+              <strong>Slack:</strong> ${ctx.schedule_slack_minutes !== null && ctx.schedule_slack_minutes !== undefined ? ctx.schedule_slack_minutes + "m" : "N/A"} &bull;
+              <strong>Lateness:</strong> ${ctx.predicted_lateness_minutes}m
+            </div>
+            ${(ctx.limitation_notes || []).length ? `<div class="small" style="margin-top:6px; color:var(--amber);"><strong>Limitations:</strong> ${esc(ctx.limitation_notes.join(" | "))}</div>` : ""}
+          </div>`;
+        document.getElementById("detectedList").innerHTML = metricsHtml;
 
-    async function startLiveAnalysis() {
-      if (state.busy) return;
-      setBusy(true);
-      setStatus("Running 4-Agent ADK Workflow...");
-      try {
-        const data = await apiFetch("/api/analysis/start", {
-          method: "POST",
-          body: JSON.stringify({
-            origin: state.origin,
-            destination: { latitude: 13.0306, longitude: 77.5649, label: state.nextEventLocation },
-            departure_time: document.getElementById("depTime").value,
-            required_arrival_time: document.getElementById("arrTime").value,
-            simulation: { enabled: false, scenario: "scenario_a", added_delay_minutes: 0 },
-          }),
-        });
-        state.analysisId = data.analysis_id;
-        document.getElementById("analysisBadge").textContent = `${data.analysis_id.slice(0, 8)} (${data.simulation_mode ? "SIM" : "LIVE"})`;
-        document.getElementById("findingsPre").textContent = JSON.stringify({
-          commute: data.commute_assessment,
-          schedule: data.schedule_assessment,
-          priority: data.priority_assessment,
-        }, null, 2);
-        setStatus(`ADK Analysis ${data.analysis_id} completed.`, "ok");
-        await Promise.all([refreshAgentStatus(), refreshRecovery(), refreshAudit()]);
+        if (state.origin && state.destination) {
+          const now = new Date();
+          const pad = n => String(n).padStart(2, "0");
+          const depStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+          const arrStr = ctx.next_event?.start_hhmm || `${pad((now.getHours() + 1) % 24)}:${pad(now.getMinutes())}`;
+          const adk = await apiFetch("/api/analysis/start", {
+            method: "POST",
+            body: JSON.stringify({
+              origin: state.origin,
+              destination: { ...state.destination, source: "manual" },
+              departure_time: depStr,
+              required_arrival_time: arrStr,
+              simulation: isSimulation
+                ? {
+                    enabled: true,
+                    scenario: "custom",
+                    added_delay_minutes: Number(document.getElementById("simTraffic").value || 0) + Number(document.getElementById("simWeatherMins").value || 0),
+                    weather_condition: document.getElementById("simWeather").value || "Moderate rain",
+                  }
+                : { enabled: false, scenario: "scenario_a", added_delay_minutes: 0 },
+            }),
+          });
+          state.analysisId = adk.analysis_id;
+          document.getElementById("analysisBadge").textContent = `${adk.analysis_id.slice(0, 8)} (${isSimulation ? "SIM" : "LIVE"})`;
+          document.getElementById("recoverySummaryBox").innerHTML = `<div class="item-box"><strong>Recovery Plan Summary:</strong> ${esc(adk.recovery_plan?.summary || "Generated")}</div>`;
+          document.getElementById("findingsPre").textContent = JSON.stringify({
+            context_engine: {
+              baseline_travel_minutes: ctx.baseline_travel_minutes,
+              current_estimated_travel_minutes: ctx.current_estimated_travel_minutes,
+              weather_risk: ctx.weather_risk,
+              traffic_delay_minutes: ctx.traffic_delay_minutes,
+              predicted_lateness_minutes: ctx.predicted_lateness_minutes,
+              evidence_sources: ctx.evidence_sources,
+            },
+            commute: adk.commute_assessment,
+            schedule: adk.schedule_assessment,
+            priority: adk.priority_assessment,
+          }, null, 2);
+          await Promise.all([refreshAgentStatus(), refreshRecovery(), refreshAudit()]);
+        } else {
+          document.getElementById("findingsPre").textContent = JSON.stringify(ctx, null, 2);
+          document.getElementById("agentGrid").innerHTML = `<div class="item-box" style="margin:0;"><strong>context_engine</strong><div style="margin-top:4px;"><span class="badge ok">completed</span></div></div>`;
+        }
+        setStatus(`${isSimulation ? "Controlled simulation" : "Live analysis"} completed (severity: ${ctx.disruption_severity}).`, "ok");
       } catch (err) {
-        setStatus(`ADK Analysis failed: ${err.message}`, "err");
+        setStatus(`Analysis failed: ${err.message}`, "err");
       } finally {
         setBusy(false);
       }
@@ -548,9 +656,9 @@
         </tr>`).join("") || `<tr><td colspan="4" class="small">No audit records yet.</td></tr>`;
     }
 
+    renderLocationTag();
     loadCalendar();
     refreshIntegrations();
-    loadWeather(true);
   </script>
 </body>
 </html>
