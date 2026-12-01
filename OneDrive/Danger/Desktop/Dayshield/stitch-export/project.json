@@ -1,0 +1,47 @@
+{
+  "project": "projects/2512649257631025757",
+  "title": "DayShield 3D Interface Integration",
+  "deviceType": "DESKTOP",
+  "screens": [
+    {
+      "id": "65784a3c9c3640a5b008f5121698f3ce",
+      "title": "DayShield Commute Defense Platform (Login & Welcome)",
+      "route": "/login"
+    },
+    {
+      "id": "fc11f23e105c4f579e3c4fa0e085c911",
+      "title": "DayShield — Redesigned Executive Defense Dashboard",
+      "route": "/"
+    },
+    {
+      "id": "25653d6586fa486cadab7c5ae8e7ccbd",
+      "title": "DayShield — Guided Commute Analysis (/run)",
+      "route": "/run"
+    },
+    {
+      "id": "4f084f37acec43bb9db86cba839d5060",
+      "title": "DayShield — Analysis Detail & Recovery Workflow (/analysis/:id)",
+      "route": "/analysis/:id"
+    },
+    {
+      "id": "ff493c989cb345099c9840e1b80f5a66",
+      "title": "DayShield — Dedicated AI Assistant (/assistant)",
+      "route": "/assistant"
+    },
+    {
+      "id": "6853e1a839414e198862ac1ced500148",
+      "title": "DayShield — History (/history)",
+      "route": "/history"
+    },
+    {
+      "id": "0f442374b08c43edb7565b810f2cf591",
+      "title": "DayShield — Settings & Integrations (/settings)",
+      "route": "/settings"
+    },
+    {
+      "id": "2d247db0130540c48906ed82cadedc4c",
+      "title": "DayShield — Help & How It Works (/help)",
+      "route": "/help"
+    }
+  ]
+}

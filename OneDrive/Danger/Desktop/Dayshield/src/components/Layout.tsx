@@ -1,0 +1,263 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useDayShield } from '../context/DayShieldContext';
+import { AIAgentAvatar } from './AIAgentAvatar';
+
+interface LayoutProps {
+  children: React.ReactNode;
+  minimalHeader?: boolean;
+}
+
+const NAV_ITEMS = [
+  { label: 'Dashboard', path: '/', match: (p: string) => p === '/' },
+  {
+    label: 'Custom Analysis',
+    path: '/run',
+    match: (p: string) => p === '/run' || p === '/custom-analysis',
+  },
+  {
+    label: 'Analysis Detail',
+    path: '/analysis/ds-blr-8422',
+    match: (p: string) => p.startsWith('/analysis'),
+  },
+  { label: 'History', path: '/history', match: (p: string) => p === '/history' },
+  { label: 'Settings', path: '/settings', match: (p: string) => p === '/settings' },
+  { label: 'Help', path: '/help', match: (p: string) => p === '/help' },
+];
+
+function formatISTTime(): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+  } catch {
+    return '18:32';
+  }
+}
+
+export const Layout: React.FC<LayoutProps> = ({ children, minimalHeader = false }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { googleConnected, activeScenario, userEmail } = useDayShield();
+  const [istTime, setIstTime] = useState<string>(formatISTTime);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setIstTime(formatISTTime()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setNotifOpen(false);
+  }, [location.pathname]);
+
+  const analysisDetailPath = `/analysis/${activeScenario.id}`;
+
+  return (
+    <div className="bg-surface font-body-md text-on-surface min-h-screen flex flex-col relative antialiased">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)]">
+        <div className="h-20 w-full px-margin-mobile lg:px-margin flex items-center justify-between gap-gutter">
+          {/* Brand */}
+          <Link to="/" className="flex items-center gap-space-md shrink-0 group">
+            <div className="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center shadow-[0_0_20px_rgba(208,188,255,0.15)] group-hover:shadow-[0_0_24px_rgba(208,188,255,0.3)] transition-all">
+              <span className="material-symbols-outlined text-primary text-[24px]">
+                shield_with_heart
+              </span>
+            </div>
+            <div className="flex flex-col">
+              <span className="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">
+                DayShield
+              </span>
+              <span className="font-label-mono-sm text-label-mono-sm text-tertiary tracking-wide uppercase mt-space-xs">
+                AI Commute Defense
+              </span>
+            </div>
+          </Link>
+
+          {/* Desktop Nav */}
+          {!minimalHeader && (
+            <nav className="hidden xl:flex items-center gap-space-xs bg-surface-container-lowest/60 p-space-xs rounded-xl">
+              {NAV_ITEMS.map((item) => {
+                const isActive = item.match(location.pathname);
+                const target =
+                  item.label === 'Analysis Detail' ? analysisDetailPath : item.path;
+                return (
+                  <Link
+                    key={item.label}
+                    to={target}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={
+                      isActive
+                        ? 'px-space-md py-space-sm whitespace-nowrap transition-all bg-surface-container-high text-primary font-medium rounded-lg font-body-sm text-body-sm'
+                        : 'px-space-md py-space-sm whitespace-nowrap rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all font-body-sm text-body-sm'
+                    }
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+
+          {/* Right Status & Controls */}
+          {!minimalHeader && (
+            <div className="flex items-center gap-space-sm sm:gap-space-md shrink-0">
+              <div className="hidden lg:flex items-center gap-space-sm px-space-md py-space-xs rounded-full bg-surface-container-low">
+                <div className="w-2 h-2 rounded-full bg-tertiary animate-pulse" />
+                <span className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+                  Backend Online • Asia/Kolkata {istTime} IST
+                </span>
+              </div>
+
+              <Link
+                to="/settings"
+                className="hidden sm:flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low hover:bg-surface-container-high transition-colors"
+              >
+                <span
+                  className={`material-symbols-outlined text-[16px] ${
+                    googleConnected ? 'text-secondary' : 'text-error'
+                  }`}
+                >
+                  {googleConnected ? 'sync' : 'sync_problem'}
+                </span>
+                <span
+                  className={`font-label-mono-sm text-label-mono-sm ${
+                    googleConnected ? 'text-secondary' : 'text-error'
+                  }`}
+                >
+                  {googleConnected ? 'G-Calendar Synced' : 'G-Calendar Offline'}
+                </span>
+              </Link>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((o) => !o)}
+                  aria-label="Notifications"
+                  className="w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all relative"
+                >
+                  <span className="material-symbols-outlined text-[20px]">notifications</span>
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error" />
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 rounded-xl bg-surface-container-high border border-outline-variant/40 shadow-2xl p-space-md z-50 flex flex-col gap-space-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-mono-sm text-label-mono-sm text-primary uppercase">
+                        Telemetry Alerts
+                      </span>
+                      <span className="font-label-mono-sm text-label-mono-sm text-outline">
+                        LIVE
+                      </span>
+                    </div>
+                    <div className="p-space-sm rounded-lg bg-surface-container-low text-body-sm">
+                      <div className="text-error font-medium">
+                        {activeScenario.title} (+{activeScenario.delayMinutes}m)
+                      </div>
+                      <div className="text-on-surface-variant mt-0.5">
+                        Recovery plan staged for {activeScenario.atRiskEvent.title}.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(analysisDetailPath)}
+                      className="w-full py-1.5 rounded-lg bg-primary text-on-primary font-label-mono-sm text-label-mono-sm font-semibold hover:brightness-110 transition-all"
+                    >
+                      Open Recovery Plan →
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                to="/login"
+                title={`Signed in as ${userEmail} — Switch Operator`}
+                className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0 hover:brightness-110 transition-all"
+              >
+                <span className="material-symbols-outlined text-on-primary text-[18px]">
+                  person
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-label="Toggle navigation menu"
+                className="xl:hidden w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+              >
+                <span className="material-symbols-outlined text-[22px]">
+                  {mobileMenuOpen ? 'close' : 'menu'}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile / Tablet Nav Drawer */}
+        {!minimalHeader && mobileMenuOpen && (
+          <nav className="xl:hidden px-margin-mobile pb-space-md pt-space-xs bg-surface-container-low border-t border-outline-variant/20 flex flex-wrap gap-space-xs">
+            {NAV_ITEMS.map((item) => {
+              const isActive = item.match(location.pathname);
+              const target =
+                item.label === 'Analysis Detail' ? analysisDetailPath : item.path;
+              return (
+                <Link
+                  key={item.label}
+                  to={target}
+                  className={
+                    isActive
+                      ? 'px-space-md py-space-xs bg-surface-container-high text-primary font-medium rounded-lg font-body-sm text-body-sm'
+                      : 'px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface font-body-sm text-body-sm'
+                  }
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+      </header>
+
+      <main className="w-full pt-20 bg-surface flex-1">{children}</main>
+
+      {/* Floating Ask DayShield AI Trigger */}
+      {location.pathname !== '/assistant' && (
+        <aside className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 z-40 group flex items-center gap-space-md">
+          <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none px-space-md py-space-xs rounded-lg bg-surface-container-highest shadow-xl">
+            <span className="font-label-mono-sm text-label-mono-sm text-on-surface">
+              Ask DayShield AI
+            </span>
+          </div>
+          <Link
+            to="/assistant"
+            aria-label="Ask DayShield AI"
+            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-surface-container-high/95 backdrop-blur-md border border-primary/40 flex items-center justify-center shadow-[0_0_36px_rgba(160,120,255,0.45),0_0_16px_rgba(123,208,255,0.35)] hover:scale-110 active:scale-95 transition-all overflow-hidden"
+          >
+            <AIAgentAvatar sizeClass="w-14 h-14 sm:w-[70px] sm:h-[70px]" />
+          </Link>
+        </aside>
+      )}
+
+      <footer className="w-full bg-surface-container-lowest py-space-xl mt-auto">
+        <div className="w-full px-margin-mobile lg:px-margin flex flex-col sm:flex-row items-center justify-between gap-space-md">
+          <div className="flex items-center gap-space-md">
+            <span className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+              Team NEXUS • wHACKiest 2026
+            </span>
+            <span className="w-1 h-1 rounded-full bg-outline-variant" />
+            <span className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+              Asia/Kolkata Node
+            </span>
+          </div>
+          <div className="font-label-mono-sm text-label-mono-sm text-outline">
+            © 2026 DayShield Commute Defense Platform. All rights reserved.
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};
