@@ -39,9 +39,35 @@ jobs:
           SECRET_KEY: ci-test-secret-key
         run: pytest -v
 
+  build-frontend:
+    name: Build Frontend (TypeScript + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck & build frontend
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:8000
+        run: npm run build
+
   deploy:
     name: Deploy to Render
-    needs: test-backend
+    needs: [test-backend, build-frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
