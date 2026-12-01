@@ -23,9 +23,17 @@ def _project_root() -> Path:
 def _render_hook_script(subcommand: str, python_exe: str | None = None) -> str:
     py = (python_exe or sys.executable).replace("\\", "/")
     assistant_dir = str(_project_root()).replace("\\", "/")
+    tty_block = ""
+    if subcommand == "hook-pre-commit":
+        tty_block = (
+            "if (exec < /dev/tty) 2>/dev/null; then\n"
+            "  exec < /dev/tty\n"
+            "fi\n"
+        )
     return (
         "#!/bin/sh\n"
         f"{HOOK_MARKER}\n"
+        f"{tty_block}"
         f'PYTHONPATH="{assistant_dir}" "{py}" -m src.cli {subcommand} "$@"\n'
     )
 

@@ -76,8 +76,13 @@ def run_interactive_review(
 
         try:
             choice = ask("\nYour choice [A/E/C/S]: ").strip().lower()
-        except (KeyboardInterrupt, EOFError):
+        except KeyboardInterrupt:
             output_fn("\nCommit cancelled by user.")
+            return None
+        except EOFError:
+            output_fn(
+                "\nNon-interactive terminal detected (if using Git Bash mintty, run 'git commit' in PowerShell or Windows Terminal). Commit cancelled."
+            )
             return None
 
         if choice in {"a", "accept", ""}:
