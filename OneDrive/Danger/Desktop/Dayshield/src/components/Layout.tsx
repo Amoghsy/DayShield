@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDayShield } from '../context/DayShieldContext';
 import { AIAgentAvatar } from './AIAgentAvatar';
+import { CursorEffects } from './CursorEffects';
+import { TelemetryBackdrop } from './TelemetryBackdrop';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -57,9 +59,13 @@ export const Layout: React.FC<LayoutProps> = ({ children, minimalHeader = false 
   }, [location.pathname]);
 
   const analysisDetailPath = `/analysis/${activeScenario.id}`;
+  const isExcludedFromFx =
+    location.pathname === '/login' || location.pathname === '/assistant';
 
   return (
     <div className="bg-surface font-body-md text-on-surface min-h-screen flex flex-col relative antialiased">
+      {!isExcludedFromFx && location.pathname !== '/' && <TelemetryBackdrop />}
+      {!isExcludedFromFx && <CursorEffects />}
       <header className="fixed top-0 left-0 right-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)]">
         <div className="h-20 w-full px-margin-mobile lg:px-margin flex items-center justify-between gap-gutter">
           {/* Brand */}
@@ -222,7 +228,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, minimalHeader = false 
         )}
       </header>
 
-      <main className="w-full pt-20 bg-surface flex-1">{children}</main>
+      <main className="w-full pt-20 flex-1 relative z-10">{children}</main>
 
       {/* Floating Ask DayShield AI Trigger */}
       {location.pathname !== '/assistant' && (
@@ -242,7 +248,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, minimalHeader = false 
         </aside>
       )}
 
-      <footer className="w-full bg-surface-container-lowest py-space-xl mt-auto">
+      <footer className="w-full bg-surface-container-lowest/90 backdrop-blur-md py-space-xl mt-auto relative z-10">
         <div className="w-full px-margin-mobile lg:px-margin flex flex-col sm:flex-row items-center justify-between gap-space-md">
           <div className="flex items-center gap-space-md">
             <span className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { DashboardBackdrop } from '../components/DashboardBackdrop';
 import { useDayShield } from '../context/DayShieldContext';
 import { SCENARIOS } from '../data/scenarios';
 
@@ -9,10 +10,11 @@ export const DashboardPage: React.FC = () => {
   const isExecuted = Boolean(executedIds[activeScenario.id]);
 
   return (
-    <div className="flex flex-col w-full">
-      <div className="w-full px-margin-mobile lg:px-margin py-space-xl max-w-[1520px] mx-auto flex flex-col gap-space-2xl">
+    <div className="flex flex-col w-full relative">
+      <DashboardBackdrop />
+      <div className="w-full px-margin-mobile lg:px-margin py-space-xl max-w-[1520px] mx-auto flex flex-col gap-space-2xl relative z-10">
         {/* Hero Status Bar & Telemetry Meta */}
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-lg bg-surface-container-low p-space-lg rounded-xl shadow-lg relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-lg bg-surface-container-low/85 backdrop-blur-md p-space-lg rounded-xl shadow-lg relative overflow-hidden">
           <div className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-primary-container/10 blur-3xl pointer-events-none" />
           <div className="flex flex-col gap-space-xs z-10">
             <div className="flex items-center gap-space-sm flex-wrap">
@@ -84,7 +86,7 @@ export const DashboardPage: React.FC = () => {
         {/* PRIMARY 3-COLUMN TRIAD: Answers 3 Key User Questions Instantly */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-stretch">
           {/* Question 1: What is happening with my commute? */}
-          <section className="lg:col-span-5 flex flex-col justify-between bg-surface-container p-space-xl rounded-xl shadow-xl relative overflow-hidden">
+          <section className="lg:col-span-5 flex flex-col justify-between bg-surface-container/85 backdrop-blur-md p-space-xl rounded-xl shadow-xl relative overflow-hidden">
             <div className="absolute top-0 left-0 w-1.5 h-full bg-error" />
 
             <div className="flex flex-col gap-space-lg">
@@ -229,7 +231,7 @@ export const DashboardPage: React.FC = () => {
           </section>
 
           {/* Question 2: Which commitment is at risk? */}
-          <section className="lg:col-span-4 flex flex-col justify-between bg-surface-container p-space-xl rounded-xl shadow-xl relative overflow-hidden">
+          <section className="lg:col-span-4 flex flex-col justify-between bg-surface-container/85 backdrop-blur-md p-space-xl rounded-xl shadow-xl relative overflow-hidden">
             <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
 
             <div className="flex flex-col gap-space-lg">
@@ -328,7 +330,7 @@ export const DashboardPage: React.FC = () => {
           </section>
 
           {/* Question 3: What should I do next? */}
-          <section className="lg:col-span-3 flex flex-col justify-between bg-surface-container p-space-xl rounded-xl shadow-xl relative overflow-hidden">
+          <section className="lg:col-span-3 flex flex-col justify-between bg-surface-container/85 backdrop-blur-md p-space-xl rounded-xl shadow-xl relative overflow-hidden">
             <div className="absolute top-0 left-0 w-1.5 h-full bg-tertiary" />
 
             <div className="flex flex-col gap-space-lg">
@@ -414,7 +416,7 @@ export const DashboardPage: React.FC = () => {
         {/* LOWER SECTION: 2-COLUMN SPLIT (Schedule Timeline & Demo Scenario Launcher) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
           {/* Left Column: Today's Schedule Timeline */}
-          <section className="lg:col-span-8 bg-surface-container p-space-xl rounded-xl shadow-xl flex flex-col gap-space-lg">
+          <section className="lg:col-span-8 bg-surface-container/85 backdrop-blur-md p-space-xl rounded-xl shadow-xl flex flex-col gap-space-lg">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
               <div>
                 <div className="flex items-center gap-space-xs">
@@ -547,7 +549,7 @@ export const DashboardPage: React.FC = () => {
           {/* Right Column: Demo Scenario Launcher */}
           <section
             id="demo-scenarios"
-            className="lg:col-span-4 bg-surface-container p-space-xl rounded-xl shadow-xl flex flex-col gap-space-lg"
+            className="lg:col-span-4 bg-surface-container/85 backdrop-blur-md p-space-xl rounded-xl shadow-xl flex flex-col gap-space-lg"
           >
             <div className="flex flex-col gap-space-xs">
               <div className="flex items-center gap-space-xs">

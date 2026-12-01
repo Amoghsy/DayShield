@@ -283,7 +283,7 @@ export const Shield3DStage: React.FC = () => {
       onMouseDown={() => {
         pointerRef.current.dragging = true;
       }}
-      className="relative w-full h-[380px] sm:h-[440px] lg:h-[490px] max-w-xl rounded-xl bg-surface-container-low/80 backdrop-blur-xl overflow-hidden flex items-center justify-center p-space-md shadow-[0_0_32px_rgba(160,120,255,0.35),0_0_12px_rgba(123,208,255,0.3)] select-none cursor-grab active:cursor-grabbing"
+      className="relative w-full h-[380px] sm:h-[440px] lg:h-[490px] max-w-xl rounded-xl bg-surface-container-low/65 backdrop-blur-xl overflow-hidden flex items-center justify-center p-space-md shadow-[0_0_32px_rgba(160,120,255,0.35),0_0_12px_rgba(123,208,255,0.3)] select-none cursor-grab active:cursor-grabbing"
     >
       <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 via-transparent to-tertiary/10 pointer-events-none" />
 

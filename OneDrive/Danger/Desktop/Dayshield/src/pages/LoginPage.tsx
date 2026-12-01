@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BoxesHoverBackground } from '../components/BoxesHoverBackground';
 import { Shield3DStage } from '../components/Shield3DStage';
 import { useDayShield } from '../context/DayShieldContext';
 
@@ -23,8 +24,9 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col w-full">
-      <section className="relative w-full min-h-[calc(100vh-80px)] px-margin-mobile lg:px-margin py-space-md lg:py-space-lg flex items-center overflow-hidden">
+    <div className="flex flex-col w-full relative">
+      <BoxesHoverBackground />
+      <section className="relative z-10 w-full min-h-[calc(100vh-80px)] px-margin-mobile lg:px-margin py-space-md lg:py-space-lg flex items-center overflow-hidden">
         <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
         <div className="absolute top-1/3 right-0 w-96 h-96 rounded-full bg-tertiary/10 blur-3xl pointer-events-none" />
 
@@ -58,7 +60,7 @@ export const LoginPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="w-full max-w-lg rounded-xl bg-surface-container/85 backdrop-blur-xl p-space-lg relative overflow-hidden shadow-[0_0_32px_rgba(160,120,255,0.35),0_0_12px_rgba(123,208,255,0.3)]">
+            <div className="w-full max-w-lg rounded-xl bg-surface-container/65 backdrop-blur-xl p-space-lg relative overflow-hidden shadow-[0_0_32px_rgba(160,120,255,0.35),0_0_12px_rgba(123,208,255,0.3)]">
               <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-tertiary/5 pointer-events-none" />
 
               <form onSubmit={handleSignIn} className="relative z-10 flex flex-col gap-space-sm">
