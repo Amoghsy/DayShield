@@ -178,6 +178,7 @@ class ActionParameters(BaseModel):
     new_start_time: str | None = None
     new_end_time: str | None = None
     note: str | None = None
+    user_supplied_recipient: bool = False
 
     def get(self, key: str, default: Any = None) -> Any:
         """Dict-style getter for compatibility with validator and executor."""

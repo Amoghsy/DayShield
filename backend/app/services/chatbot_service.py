@@ -22,6 +22,7 @@ from app.services.execution_service import execute_approved_action
 logger = logging.getLogger("dayshield.chatbot")
 
 PHONE_RE = re.compile(r"\+?\d{10,15}")
+EMAIL_RE = re.compile(r"[^@\s,]+@[^@\s,]+\.[^@\s,]+")
 
 
 class ChatMessageRequest(BaseModel):
@@ -134,20 +135,23 @@ async def handle_chat_message(db: Session, req: ChatMessageRequest) -> dict[str,
     actions: list[RecoveryAction] = []
     if req.analysis_id:
         analysis = db.query(Analysis).filter(Analysis.id == req.analysis_id).first()
-        if analysis:
-            actions = (
-                db.query(RecoveryAction)
-                .filter(RecoveryAction.analysis_id == req.analysis_id)
-                .order_by(RecoveryAction.created_at.asc())
-                .all()
-            )
+    else:
+        analysis = db.query(Analysis).order_by(Analysis.created_at.desc()).first()
+
+    if analysis:
+        actions = (
+            db.query(RecoveryAction)
+            .filter(RecoveryAction.analysis_id == analysis.id)
+            .order_by(RecoveryAction.created_at.asc())
+            .all()
+        )
 
     issued_tokens: dict[str, str] = {}
     executed_results: list[dict[str, Any]] = []
 
     # Check explicit user commands for approval or execution of agent-proposed actions
-    wants_approve = any(k in msg_lower for k in ("approve", "confirm"))
-    wants_execute = any(k in msg_lower for k in ("send", "execute", "reschedule", "run approved"))
+    wants_approve = any(k in msg_lower for k in ("approve", "aprove", "confirm"))
+    wants_execute = any(k in msg_lower for k in ("send", "execute", "reschedule", "run approved", "run all"))
     target_type: str | None = None
     if "whatsapp" in msg_lower:
         target_type = "send_whatsapp"
@@ -155,6 +159,45 @@ async def handle_chat_message(db: Session, req: ChatMessageRequest) -> dict[str,
         target_type = "send_email"
     elif "reschedule" in msg_lower or "move" in msg_lower:
         target_type = "reschedule_event"
+
+    if target_type and not actions:
+        return {
+            "reply": "No active analysis or proposed actions found yet. Please run Live Analysis or Controlled Simulation first.",
+            "intent": target_type,
+            "data_sources": {"calendar": cal_source},
+            "issued_tokens": {},
+            "executed_results": [],
+            "proposed_actions": [],
+        }
+
+    # Execute all already-approved actions when user says e.g. "execute all approved"
+    if not target_type and wants_execute and ("approved" in msg_lower or "aproved" in msg_lower or "all" in msg_lower) and actions:
+        pending_exec = [a for a in actions if a.approval_status == "approved" and a.execution_status != "executed"]
+        if not pending_exec:
+            return {
+                "reply": "There are no approved, unexecuted actions ready to run. Approve an action first.",
+                "intent": "execute_all",
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": {},
+                "executed_results": [],
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
+        for act in pending_exec:
+            tok = req.approval_tokens.get(act.id)
+            if not tok:
+                tok = approve_action(db, act.id)["approval_token"]
+                issued_tokens[act.id] = tok
+            exec_res = await execute_approved_action(db, action_record_id=act.id, approval_token=tok)
+            executed_results.append(exec_res)
+            db.refresh(act)
+        return {
+            "reply": f"Done. Executed {len(executed_results)} approved action(s).",
+            "intent": "execute_all",
+            "data_sources": {"calendar": cal_source},
+            "issued_tokens": issued_tokens,
+            "executed_results": executed_results,
+            "proposed_actions": [_serialize_action(a) for a in actions],
+        }
 
     if target_type and actions:
         matching = [
@@ -172,43 +215,89 @@ async def handle_chat_message(db: Session, req: ChatMessageRequest) -> dict[str,
                 "proposed_actions": [_serialize_action(a) for a in actions],
             }
 
-        act = matching[0]
-        phone_match = PHONE_RE.search(req.message)
-        recipient_override = phone_match.group(0) if (phone_match and act.action_type == "send_whatsapp") else None
+        actionable = [a for a in matching if a.execution_status != "executed" and a.approval_status != "rejected"]
+        act = actionable[0] if actionable else matching[0]
+        if act.execution_status == "executed":
+            return {
+                "reply": f"The proposed {act.action_type} action was already executed.",
+                "intent": target_type,
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": {},
+                "executed_results": [],
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
 
-        # Approve if requested and still pending
+        phone_match = PHONE_RE.search(req.message)
+        email_matches = EMAIL_RE.findall(req.message)
+        recipient_override: str | None = None
+        if act.action_type == "send_whatsapp" and phone_match:
+            recipient_override = phone_match.group(0)
+        elif act.action_type in ("send_email", "create_email_draft") and email_matches:
+            recipient_override = ", ".join(email_matches)
+
+        current_rec = str((act.parameters or {}).get("recipient", "")).strip()
+        if act.action_type in ("send_email", "create_email_draft") and not recipient_override and (
+            act.validation_status != "valid" or not current_rec or current_rec == "client@example.com"
+        ):
+            return {
+                "reply": (
+                    "Please tell me the recipient email address to send this email to "
+                    "(for example: 'approve and send email to catmog98931@gmail.com')."
+                ),
+                "intent": target_type,
+                "data_sources": {"calendar": cal_source},
+                "issued_tokens": {},
+                "executed_results": [],
+                "proposed_actions": [_serialize_action(a) for a in actions],
+            }
+
+        # Approve if requested (or if user supplied an email/phone override for a pending/invalid action)
         token = req.approval_tokens.get(act.id)
-        if wants_approve and act.approval_status == "pending":
-            if act.action_type == "send_whatsapp" and not recipient_override and not (act.parameters or {}).get("recipient"):
+        try:
+            if (wants_approve or recipient_override) and act.approval_status == "pending":
+                if act.action_type == "send_whatsapp" and not recipient_override and not current_rec:
+                    return {
+                        "reply": "Please include a recipient phone number (for example, +919876543210) or enter it in the Approval Center before approving WhatsApp.",
+                        "intent": "send_whatsapp",
+                        "data_sources": {"calendar": cal_source},
+                        "issued_tokens": {},
+                        "executed_results": [],
+                        "proposed_actions": [_serialize_action(a) for a in actions],
+                    }
+                app_res = approve_action(db, act.id, recipient=recipient_override)
+                token = app_res["approval_token"]
+                issued_tokens[act.id] = token
+                db.refresh(act)
+
+            # Execute ONLY if already approved AND user asked to send/execute
+            if wants_execute and act.approval_status == "approved" and act.execution_status != "executed":
+                if not token or recipient_override:
+                    app_res = approve_action(db, act.id, recipient=recipient_override)
+                    token = app_res["approval_token"]
+                    issued_tokens[act.id] = token
+                exec_res = await execute_approved_action(
+                    db,
+                    action_record_id=act.id,
+                    approval_token=token,
+                )
+                executed_results.append(exec_res)
+                db.refresh(act)
+                status_word = (exec_res.get("result") or {}).get("status") or exec_res.get("execution_status")
                 return {
-                    "reply": "Please include a recipient phone number (for example, +919876543210) or enter it in the Approval Center before approving WhatsApp.",
-                    "intent": "send_whatsapp",
+                    "reply": f"Done. Executed {act.action_type} ({status_word}).",
+                    "intent": target_type,
                     "data_sources": {"calendar": cal_source},
-                    "issued_tokens": {},
-                    "executed_results": [],
+                    "issued_tokens": issued_tokens,
+                    "executed_results": executed_results,
                     "proposed_actions": [_serialize_action(a) for a in actions],
                 }
-            app_res = approve_action(db, act.id, recipient=recipient_override)
-            token = app_res["approval_token"]
-            issued_tokens[act.id] = token
-            db.refresh(act)
-
-        # Execute ONLY if already approved AND we have a token AND user asked to send/execute
-        if wants_execute and act.approval_status == "approved" and token and act.execution_status != "executed":
-            exec_res = await execute_approved_action(
-                db,
-                action_record_id=act.id,
-                approval_token=token,
-            )
-            executed_results.append(exec_res)
-            db.refresh(act)
-            status_word = (exec_res.get("result") or {}).get("status") or exec_res.get("execution_status")
+        except (ValueError, PermissionError) as exc:
             return {
-                "reply": f"Done. Executed {act.action_type} ({status_word}).",
+                "reply": f"Could not complete {act.action_type}: {exc}",
                 "intent": target_type,
                 "data_sources": {"calendar": cal_source},
                 "issued_tokens": issued_tokens,
-                "executed_results": executed_results,
+                "executed_results": [],
                 "proposed_actions": [_serialize_action(a) for a in actions],
             }
 

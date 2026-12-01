@@ -19,6 +19,15 @@ def approve_action(
     if action is None:
         raise ValueError(f"Recovery action '{action_record_id}' not found.")
 
+    if recipient is not None and recipient.strip():
+        updated_params = dict(action.parameters or {})
+        updated_params["recipient"] = recipient.strip()
+        updated_params["user_supplied_recipient"] = True
+        action.parameters = updated_params
+        if action.validation_status != "valid" and action.action_type in {"create_email_draft", "send_email", "send_whatsapp"}:
+            action.validation_status = "valid"
+            action.validation_reason = "User supplied explicit recipient."
+
     if action.validation_status != "valid":
         raise ValueError(
             f"Cannot approve invalid action '{action_record_id}': {action.validation_reason}"
@@ -26,11 +35,6 @@ def approve_action(
 
     if action.execution_status == "executed":
         raise ValueError(f"Action '{action_record_id}' has already been executed.")
-
-    if recipient is not None and recipient.strip():
-        updated_params = dict(action.parameters or {})
-        updated_params["recipient"] = recipient.strip()
-        action.parameters = updated_params
 
     analysis = db.query(Analysis).filter(Analysis.id == action.analysis_id).first()
     sim_mode = analysis.simulation_mode if analysis else True

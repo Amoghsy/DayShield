@@ -114,7 +114,7 @@ def validate_action(
                 fallback_recommendation="Notify attendee manually or provide a valid email address.",
             )
         ev = events_by_id.get(action.event_id or "")
-        if ev is not None:
+        if ev is not None and not action.parameters.get("user_supplied_recipient"):
             missing = [r for r in recipients if r not in ev.attendees]
             if missing:
                 return ValidationOutcome(

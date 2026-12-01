@@ -693,8 +693,8 @@ def test_ensure_online_meeting_recovery_actions_proposes_email_and_reschedule():
     email_act = next(a for a in plan.recovery_plan if a.action_type == "send_email")
     assert email_act.parameters.recipient == "catmog98931@gmail.com, amoghsys891@gmail.com"
     resched_act = next(a for a in plan.recovery_plan if a.action_type == "reschedule_event")
-    assert resched_act.parameters.new_start_time == "09:00"
-    assert resched_act.parameters.new_end_time == "10:00"
+    assert resched_act.parameters.new_start_time == "08:00"
+    assert resched_act.parameters.new_end_time == "09:00"
 
 
 def test_voice_chatbot_schedule_qa_and_approval_gated_execution(monkeypatch):
@@ -798,4 +798,102 @@ def test_voice_chatbot_schedule_qa_and_approval_gated_execution(monkeypatch):
         data = approved.json()
         assert len(data["executed_results"]) == 1
         assert data["executed_results"][0]["result"]["status"] in ("sent_test_mode", "sent")
+
+
+def test_voice_chatbot_asks_for_email_when_invalid_and_sends_when_provided(monkeypatch):
+    """Verify chatbot asks for email if proposed recipient is invalid, then sends when user supplies one."""
+    from datetime import datetime, timezone
+    from app.api.schemas.analysis import (
+        ActionParameters,
+        AnalysisResultResponse,
+        CommuteAssessment,
+        ImpactedEvent,
+        PriorityAssessment,
+        ProposedRecoveryAction,
+        RankedEvent,
+        RecoveryPlan,
+        ScheduleAssessment,
+    )
+
+    monkeypatch.setattr(
+        "app.services.chatbot_service.get_settings",
+        lambda: type("S", (), {"user_timezone": "Asia/Kolkata", "gemini_api_key": "", "gemini_model": "gemini-2.5-flash"})(),
+    )
+
+    bad_email_action = ProposedRecoveryAction(
+        action_id="em_chat_1",
+        action_type="send_email",
+        event_id="evt_1",
+        description="Send delay email",
+        reason="Delayed",
+        parameters=ActionParameters(recipient="client@example.com", subject="Delay", body="Running late."),
+        requires_approval=True,
+    )
+
+    async def _fake_wf(request, analysis_id=None, **kwargs):
+        return AnalysisResultResponse(
+            analysis_id=analysis_id or "email_chat_test",
+            status="completed",
+            simulation_mode=True,
+            created_at=datetime.now(timezone.utc),
+            commute_assessment=CommuteAssessment(
+                status="disrupted",
+                estimated_travel_minutes=45,
+                baseline_travel_minutes=25,
+                delay_minutes=20,
+                recommended_route="r1",
+                weather_context="Clear",
+                data_source="simulated",
+                confidence=0.9,
+                reasoning_summary="20m delay",
+            ),
+            schedule_assessment=ScheduleAssessment(
+                impacted_events=[
+                    ImpactedEvent(
+                        event_id="evt_1",
+                        title="Client Review",
+                        start_time="09:00",
+                        end_time="10:00",
+                        minutes_late=20,
+                    )
+                ],
+                data_source="sample",
+                schedule_summary="1 event",
+            ),
+            priority_assessment=PriorityAssessment(
+                ranked_events=[
+                    RankedEvent(
+                        event_id="evt_1",
+                        title="Client Review",
+                        priority_score=90,
+                        priority="critical",
+                        recommended_handling="protect",
+                        reason="Critical",
+                    )
+                ]
+            ),
+            recovery_plan=RecoveryPlan(recovery_plan=[bad_email_action], summary="Notify by email"),
+        )
+
+    monkeypatch.setattr("app.api.routes.analysis.run_analysis_workflow", _fake_wf)
+
+    with TestClient(app) as client:
+        start = client.post("/api/analysis/start", json={"simulation": {"enabled": True}})
+        assert start.status_code == 200
+        aid = start.json()["analysis_id"]
+
+        # 1. Without email -> asks for recipient email cleanly (no 500 error)
+        ask = client.post("/api/chatbot/message", json={"message": "approve and send email", "analysis_id": aid})
+        assert ask.status_code == 200
+        assert "recipient email" in ask.json()["reply"].lower()
+        assert ask.json()["executed_results"] == []
+
+        # 2. With user-supplied email -> approves and executes
+        send = client.post(
+            "/api/chatbot/message",
+            json={"message": "approve and send email to catmog98931@gmail.com", "analysis_id": aid},
+        )
+        assert send.status_code == 200
+        assert len(send.json()["executed_results"]) == 1
+        assert send.json()["executed_results"][0]["result"]["recipient"] == "catmog98931@gmail.com"
 

@@ -167,20 +167,43 @@ def _ensure_online_meeting_recovery_actions(
     existing_pairs = {(a.action_type, a.event_id) for a in actions}
     next_idx = len(actions) + 1
 
-    # Pick first free slot >= 30 mins (default 09:00-10:00 if free_slots list is empty)
-    slot_start, slot_end = "09:00", "10:00"
-    for s in schedule.free_slots:
-        if s.duration_minutes >= 30 and s.start_time and s.end_time:
-            slot_start = s.start_time[:5]
-            # Cap rescheduled window to 60 minutes max if slot is very long
-            sh, sm = map(int, slot_start.split(":"))
-            eh, em = map(int, s.end_time[:5].split(":"))
-            if (eh * 60 + em) - (sh * 60 + sm) > 60:
-                end_total = sh * 60 + sm + 60
-                slot_end = f"{end_total // 60:02d}:{end_total % 60:02d}"
-            else:
-                slot_end = s.end_time[:5]
-            break
+    # Compute a guaranteed conflict-free 60-minute slot within working hours against all events
+    from datetime import date
+    from zoneinfo import ZoneInfo
+    from app.config import get_settings
+    from app.integrations.google_calendar import _compute_free_slots
+
+    settings = get_settings()
+    tz = ZoneInfo(settings.user_timezone)
+    today_date = datetime.now(tz).date()
+    computed_slots = _compute_free_slots(
+        [ev.model_dump() for ev in schedule.impacted_events],
+        today_date,
+        tz,
+    )
+    candidate_slots = [
+        {"start_time": s["start_time"], "end_time": s["end_time"], "duration_minutes": s["duration_minutes"]}
+        for s in computed_slots
+        if s["duration_minutes"] >= 30
+    ]
+    if not candidate_slots:
+        candidate_slots = [
+            {"start_time": s.start_time, "end_time": s.end_time, "duration_minutes": s.duration_minutes}
+            for s in schedule.free_slots
+            if s.duration_minutes >= 30 and s.start_time and s.end_time
+        ]
+
+    slot_start, slot_end = "18:00", "19:00"
+    if candidate_slots:
+        first_slot = candidate_slots[0]
+        slot_start = first_slot["start_time"][:5]
+        sh, sm = map(int, slot_start.split(":"))
+        eh, em = map(int, first_slot["end_time"][:5].split(":"))
+        if (eh * 60 + em) - (sh * 60 + sm) > 60:
+            end_total = sh * 60 + sm + 60
+            slot_end = f"{end_total // 60:02d}:{end_total % 60:02d}"
+        else:
+            slot_end = first_slot["end_time"][:5]
 
     for ev in schedule.impacted_events:
         if not ev.is_online or ev.minutes_late <= 0:

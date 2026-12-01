@@ -30,8 +30,7 @@ def get_today_schedule_context(
     events = []
     for ev in raw.get("events", []):
         ev_copy = dict(ev)
-        is_online = bool(ev_copy.get("is_online", False))
-        minutes_late = 0 if is_online or ev_copy.get("event_category") == "personal_task" else max(0, estimated_delay_minutes)
+        minutes_late = 0 if ev_copy.get("event_category") == "personal_task" else max(0, estimated_delay_minutes)
         if minutes_late == 0:
             impact = "none"
         elif minutes_late >= 15:
