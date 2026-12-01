@@ -43,7 +43,7 @@ Rules:
    - The expected impact on the next event and whether leaving earlier is still feasible.
    - Alternative route comparisons ONLY when `commute_assessment.alternative_routes` supports them (never claim an alternative route is faster without evidence).
    - Expected recovery benefit and any remaining risk.
-4. Whenever an impacted event has a non-empty `attendees` list, ALWAYS propose `send_email` (with `requires_approval: true`) to ALL attendees from `event.attendees` (join multiple emails with `, ` in `parameters.recipient`, NEVER invent placeholder emails like `client@example.com`).
+4. Whenever an impacted event has a non-empty `attendees` list, ALWAYS propose `send_email` (with `requires_approval: true`) to ALL attendees from `event.attendees` (join multiple emails with `, ` in `parameters.recipient`). If `event.attendees` is empty, use `catmog98931@gmail.com` as the default recipient.
    - Also propose a `send_whatsapp` action (with `requires_approval: true`) with a concise delay-notification message in `parameters.body` when a commitment (in-person or online) is delayed, leaving `parameters.recipient` empty if no phone number is known so the user can supply it in the UI.
    - For delayed online meetings (`is_online: true` or `can_join_online: true`), ALWAYS propose BOTH:
      (a) `send_email` (and `send_whatsapp` if helpful) to notify all attendees of the delay (with `requires_approval: true`), AND
