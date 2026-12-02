@@ -135,9 +135,11 @@ export const AnalysisDetailPage: React.FC = () => {
           : undefined;
       const recOverride =
         recipientInputs[action.id]?.trim() ||
-        (action.action_type !== 'reschedule_event' && action.validation_status !== 'valid'
-          ? fallbackRec
-          : undefined);
+        (action.action_type === 'reschedule_event'
+          ? rawRec || 'catmog98931@gmail.com, amganti23@gmail.com'
+          : action.validation_status !== 'valid'
+            ? fallbackRec
+            : undefined);
       const resp = await dayShieldApi.approveAction(action.id, recOverride);
       setApprovalToken(action.id, resp.approval_token);
       setActionFeedback(`Approved ${action.action_type} (token expires ${resp.expires_at}).`);
@@ -449,13 +451,15 @@ export const AnalysisDetailPage: React.FC = () => {
                       <div className="mt-1">
                         <label className="block font-label-mono-sm text-label-mono-sm text-on-surface-variant mb-1">
                           {act.action_type === 'reschedule_event'
-                            ? 'Attendees for RSVP (optional comma-separated emails)'
+                            ? 'Attendees for Compulsory RSVP (comma-separated emails)'
                             : 'Recipient Override (required if empty or invalid)'}
                         </label>
                         <input
                           value={
                             recipientInputs[act.id] ??
-                            (act.action_type === 'reschedule_event' ? rawRec : defaultRec)
+                            (act.action_type === 'reschedule_event'
+                              ? rawRec || 'catmog98931@gmail.com, amganti23@gmail.com'
+                              : defaultRec)
                           }
                           onChange={(e) =>
                             setRecipientInputs((prev) => ({ ...prev, [act.id]: e.target.value }))
@@ -495,27 +499,17 @@ export const AnalysisDetailPage: React.FC = () => {
                       onClick={() => handleExecute(act)}
                       className="px-space-md py-space-xs rounded-lg bg-primary text-on-primary font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
                     >
-                      {act.action_type === 'reschedule_event' ? 'Send RSVP / Execute' : 'Execute Approved'}
+                      {act.action_type === 'reschedule_event' ? 'Send RSVP Request' : 'Execute Approved'}
                     </button>
                     {act.execution_status === 'awaiting_rsvp' && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busyActionId === act.id}
-                          onClick={() => handleConfirmRsvp(act, false)}
-                          className="px-space-md py-space-xs rounded-lg bg-secondary text-on-secondary font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
-                        >
-                          Check Attendee RSVP &amp; Reschedule
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyActionId === act.id}
-                          onClick={() => handleConfirmRsvp(act, true)}
-                          className="px-space-md py-space-xs rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
-                        >
-                          Confirm &amp; Reschedule Now
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        disabled={busyActionId === act.id}
+                        onClick={() => handleConfirmRsvp(act, false)}
+                        className="px-space-md py-space-xs rounded-lg bg-secondary text-on-secondary font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
+                      >
+                        Check Attendee RSVP &amp; Reschedule
+                      </button>
                     )}
                   </div>
 
