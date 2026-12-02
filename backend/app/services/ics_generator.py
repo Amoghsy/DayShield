@@ -183,7 +183,7 @@ def build_online_meeting_ics_content(now_ist: datetime | None = None) -> tuple[s
             ),
             "attendees": [
                 ("Catmog", "catmog98931@gmail.com"),
-                ("Amogh", "amoghsys891@gmail.com"),
+                ("Amganti", "amganti23@gmail.com"),
             ],
         },
         {
@@ -197,7 +197,7 @@ def build_online_meeting_ics_content(now_ist: datetime | None = None) -> tuple[s
             ),
             "attendees": [
                 ("Catmog", "catmog98931@gmail.com"),
-                ("Amogh", "amoghsys891@gmail.com"),
+                ("Amganti", "amganti23@gmail.com"),
             ],
         },
         {
@@ -211,7 +211,7 @@ def build_online_meeting_ics_content(now_ist: datetime | None = None) -> tuple[s
             ),
             "attendees": [
                 ("Catmog", "catmog98931@gmail.com"),
-                ("Amogh", "amoghsys891@gmail.com"),
+                ("Amganti", "amganti23@gmail.com"),
             ],
         },
     ]

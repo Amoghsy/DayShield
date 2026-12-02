@@ -327,7 +327,12 @@ class GoogleCalendarClient:
             try:
                 updated = (
                     service.events()
-                    .patch(calendarId=cid, eventId=event_id, body=patch_body)
+                    .patch(
+                        calendarId=cid,
+                        eventId=event_id,
+                        body=patch_body,
+                        sendUpdates="all",
+                    )
                     .execute()
                 )
                 break
@@ -349,6 +354,8 @@ class GoogleCalendarClient:
             "ok": True,
             "mode": "live",
             "status": "rescheduled",
+            "send_updates": "all",
             "event_id": updated.get("id", event_id),
+            "attendees": [a.get("email") for a in (updated.get("attendees") or []) if a.get("email")],
             "html_link": updated.get("htmlLink"),
         }

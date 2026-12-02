@@ -130,6 +130,36 @@ async def execute_approved_action(
             new_start_iso=str(params.get("new_start_time", "")),
             new_end_iso=str(params.get("new_end_time", "")),
         )
+        if result.get("ok") and result.get("mode") == "live":
+            ev_match = next(
+                (e for e in schedule.impacted_events if e.event_id == action.event_id),
+                None,
+            )
+            raw_rec = str(params.get("recipient", "")).strip()
+            rec_list: list[str] = [r.strip() for r in raw_rec.split(",") if r.strip()]
+            for em in (result.get("attendees") or []):
+                if em and em not in rec_list:
+                    rec_list.append(em)
+            if ev_match:
+                for em in (ev_match.attendees or []):
+                    if em and em not in rec_list:
+                        rec_list.append(em)
+            if rec_list:
+                ev_title = ev_match.title if ev_match else "Meeting"
+                new_start = params.get("new_start_time", "")
+                new_end = params.get("new_end_time", "")
+                email_res = GmailDraftClient().send_email(
+                    recipient=", ".join(rec_list),
+                    subject=f"Meeting Rescheduled: {ev_title}",
+                    body=(
+                        f"Hi,\n\n"
+                        f"'{ev_title}' has been rescheduled to {new_start} - {new_end} "
+                        f"due to commute/schedule adjustments.\n\n"
+                        f"Calendar link: {result.get('html_link') or 'Updated on Google Calendar'}\n\n"
+                        f"Sent via DayShield (user-approved)."
+                    ),
+                )
+                result["email_notification"] = email_res
     else:
         result = {
             "ok": True,

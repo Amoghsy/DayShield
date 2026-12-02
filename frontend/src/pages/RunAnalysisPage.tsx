@@ -55,6 +55,11 @@ export const RunAnalysisPage: React.FC = () => {
       return;
     }
 
+    if (!/^\d{2}:\d{2}$/.test(departureTime.trim()) || !/^\d{2}:\d{2}$/.test(deadlineTime.trim())) {
+      setLocalError('Please provide both Departure Time and Required Arrival Time (HH:MM).');
+      return;
+    }
+
     try {
       const geoDest = await dayShieldApi.geocodeLocation(destQuery.trim());
       const res = await runLiveAnalysis({
@@ -256,7 +261,13 @@ export const RunAnalysisPage: React.FC = () => {
         <div className="flex items-center justify-end gap-space-md">
           <button
             type="submit"
-            disabled={analysisLoading}
+            disabled={
+              analysisLoading ||
+              (!origin && originQuery.trim().length < 2) ||
+              destQuery.trim().length < 2 ||
+              !/^\d{2}:\d{2}$/.test(departureTime.trim()) ||
+              !/^\d{2}:\d{2}$/.test(deadlineTime.trim())
+            }
             className="px-space-xl py-space-md rounded-lg bg-primary text-on-primary font-headline-sm text-headline-sm hover:brightness-110 disabled:opacity-50"
           >
             {analysisLoading ? 'Running 4-Agent ADK Workflow...' : 'Start Analysis'}

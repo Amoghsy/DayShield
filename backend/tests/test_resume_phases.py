@@ -651,7 +651,7 @@ def test_online_demo_ics_download():
         assert text.count("BEGIN:VEVENT") == 3
         assert "ATTENDEE;CN=Catmog" in text
         assert "mailto:catmog98931@gmail.com" in text
-        assert "mailto:amoghsys891@gmail.com" in text
+        assert "mailto:amganti23@gmail.com" in text
 
 
 def test_ensure_online_meeting_recovery_actions_proposes_email_and_reschedule():
@@ -907,4 +907,35 @@ def test_voice_chatbot_asks_for_email_when_invalid_and_sends_when_provided(monke
         assert send.status_code == 200
         assert len(send.json()["executed_results"]) == 1
         assert send.json()["executed_results"][0]["result"]["recipient"] == "catmog98931@gmail.com"
+
+
+def test_voice_chatbot_knows_updated_starting_location(monkeypatch):
+    """Verify /api/location/update makes the user's starting location available to the chatbot."""
+    monkeypatch.setattr(
+        "app.services.chatbot_service.get_settings",
+        lambda: type("S", (), {"user_timezone": "Asia/Kolkata", "gemini_api_key": "", "gemini_model": "gemini-2.5-flash"})(),
+    )
+
+    with TestClient(app) as client:
+        loc_res = client.post(
+            "/api/location/update",
+            json={
+                "latitude": 12.9733,
+                "longitude": 77.6405,
+                "label": "Indiranagar, Jogpalya, Bengaluru",
+                "source": "manual",
+                "permission_status": "manual",
+            },
+        )
+        assert loc_res.status_code == 200
+
+        chat_res = client.post(
+            "/api/chatbot/message",
+            json={"message": "which is my starting location"},
+        )
+        assert chat_res.status_code == 200
+        reply = chat_res.json()["reply"]
+        assert "Indiranagar, Jogpalya, Bengaluru" in reply
+        assert "12.9733" in reply
+        assert "77.6405" in reply
 

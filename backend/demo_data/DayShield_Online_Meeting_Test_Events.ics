@@ -17,38 +17,38 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:dayshield-online-sprint-001@dayshield.local
-DTSTAMP:20261201T214323Z
-DTSTART;TZID=Asia/Kolkata:20261202T033000
-DTEND;TZID=Asia/Kolkata:20261202T043000
+DTSTAMP:20261202T020234Z
+DTSTART;TZID=Asia/Kolkata:20261202T080000
+DTEND;TZID=Asia/Kolkata:20261202T090000
 SUMMARY:Online Sprint Planning (Google Meet) [Demo]
 LOCATION:Online - Google Meet
 DESCRIPTION:DayShield Online Meeting Test Event 1 (Reschedulable Internal Sync). When delayed\, DayShield should notify all attendees (with user approval) and propose rescheduling into an available free slot (e.g. 10:00-11:00 or 12:00-14:00).
 STATUS:CONFIRMED
 ATTENDEE;CN=Catmog;RSVP=TRUE:mailto:catmog98931@gmail.com
-ATTENDEE;CN=Amogh;RSVP=TRUE:mailto:amoghsys891@gmail.com
+ATTENDEE;CN=Amganti;RSVP=TRUE:mailto:amganti23@gmail.com
 END:VEVENT
 BEGIN:VEVENT
 UID:dayshield-online-arch-002@dayshield.local
-DTSTAMP:20261201T214323Z
-DTSTART;TZID=Asia/Kolkata:20261202T053000
-DTEND;TZID=Asia/Kolkata:20261202T063000
+DTSTAMP:20261202T020234Z
+DTSTART;TZID=Asia/Kolkata:20261202T100000
+DTEND;TZID=Asia/Kolkata:20261202T110000
 SUMMARY:Online Internal Architecture Sync (Google Meet) [Demo]
 LOCATION:Online - Google Meet
 DESCRIPTION:DayShield Online Meeting Test Event 2 (Reschedulable Internal Sync). Leaves 10:00-11:00 and 12:00-14:00 open as free slots.
 STATUS:CONFIRMED
 ATTENDEE;CN=Catmog;RSVP=TRUE:mailto:catmog98931@gmail.com
-ATTENDEE;CN=Amogh;RSVP=TRUE:mailto:amoghsys891@gmail.com
+ATTENDEE;CN=Amganti;RSVP=TRUE:mailto:amganti23@gmail.com
 END:VEVENT
 BEGIN:VEVENT
 UID:dayshield-online-retro-003@dayshield.local
-DTSTAMP:20261201T214323Z
-DTSTART;TZID=Asia/Kolkata:20261202T083000
-DTEND;TZID=Asia/Kolkata:20261202T093000
+DTSTAMP:20261202T020234Z
+DTSTART;TZID=Asia/Kolkata:20261202T130000
+DTEND;TZID=Asia/Kolkata:20261202T140000
 SUMMARY:Online Internal Team Retro Sync (Google Meet) [Demo]
 LOCATION:Online - Google Meet
 DESCRIPTION:DayShield Online Meeting Test Event 3 (Reschedulable Internal Sync). Leaves 15:00-17:00 open as a free slot for rescheduling.
 STATUS:CONFIRMED
 ATTENDEE;CN=Catmog;RSVP=TRUE:mailto:catmog98931@gmail.com
-ATTENDEE;CN=Amogh;RSVP=TRUE:mailto:amoghsys891@gmail.com
+ATTENDEE;CN=Amganti;RSVP=TRUE:mailto:amganti23@gmail.com
 END:VEVENT
 END:VCALENDAR

@@ -82,6 +82,8 @@ export const DashboardPage: React.FC = () => {
   const [destCoords, setDestCoords] = useState<{ latitude: number; longitude: number; label: string } | null>(null);
   const [destError, setDestError] = useState<string | null>(null);
   const [icsMessage, setIcsMessage] = useState<string | null>(null);
+  const [calendarExpanded, setCalendarExpanded] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
   const [metrics, setMetrics] = useState<ObservabilityMetricsResponse | null>(null);
   const [obsEvents, setObsEvents] = useState<ObservabilityEvent[]>([]);
@@ -152,6 +154,13 @@ export const DashboardPage: React.FC = () => {
 
   const handleRunLive = async () => {
     setDestError(null);
+    if (!origin) {
+      setDestError(
+        'Please provide your starting location first (Grant Browser GPS or enter & Geocode a manual starting location) before starting the 4-agent analysis.',
+      );
+      return;
+    }
+
     let resolvedDest = destCoords;
     if (!resolvedDest && destInput.trim().length >= 2) {
       try {
@@ -160,49 +169,48 @@ export const DashboardPage: React.FC = () => {
         setDestCoords(resolvedDest);
       } catch (err) {
         setDestError(err instanceof ApiError ? err.detail : 'Could not geocode destination.');
+        return;
       }
+    }
+
+    if (!resolvedDest) {
+      setDestError('Please enter and Set a destination venue before starting the 4-agent analysis.');
+      return;
     }
 
     await evaluateContext({
       date: selectedDate,
-      origin_latitude: origin?.latitude ?? null,
-      origin_longitude: origin?.longitude ?? null,
-      origin_label: origin?.label ?? '',
+      origin_latitude: origin.latitude,
+      origin_longitude: origin.longitude,
+      origin_label: origin.label,
       location_permission_status: locationPermission,
-      location_source:
-        origin?.source === 'device_gps'
-          ? 'device_gps'
-          : origin?.source === 'manual'
-            ? 'manual'
-            : 'unset',
-      location_timestamp: origin?.timestamp ?? null,
-      destination_latitude: resolvedDest?.latitude ?? null,
-      destination_longitude: resolvedDest?.longitude ?? null,
-      destination_label: destInput.trim(),
+      location_source: origin.source === 'device_gps' ? 'device_gps' : 'manual',
+      location_timestamp: origin.timestamp ?? null,
+      destination_latitude: resolvedDest.latitude,
+      destination_longitude: resolvedDest.longitude,
+      destination_label: resolvedDest.label || destInput.trim(),
       simulation: { enabled: false },
     }).catch(() => {});
 
-    if (origin && resolvedDest) {
-      const now = new Date();
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const dep = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      const arrDate = new Date(now.getTime() + 45 * 60000);
-      const arr = `${pad(arrDate.getHours())}:${pad(arrDate.getMinutes())}`;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dep = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const arrDate = new Date(now.getTime() + 45 * 60000);
+    const arr = `${pad(arrDate.getHours())}:${pad(arrDate.getMinutes())}`;
 
-      const res = await runLiveAnalysis({
-        origin,
-        destination: { ...resolvedDest, source: 'manual' },
-        departure_time: dep,
-        required_arrival_time: arr,
-        simulation: {
-          enabled: false,
-          scenario: 'scenario_a',
-          added_delay_minutes: 0,
-          weather_condition: weather?.condition || 'Clear',
-        },
-      });
-      navigate(`/analysis/${res.analysis_id}`);
-    }
+    const res = await runLiveAnalysis({
+      origin,
+      destination: { ...resolvedDest, source: 'manual' },
+      departure_time: dep,
+      required_arrival_time: arr,
+      simulation: {
+        enabled: false,
+        scenario: 'scenario_a',
+        added_delay_minutes: 0,
+        weather_condition: weather?.condition || 'Clear',
+      },
+    });
+    navigate(`/analysis/${res.analysis_id}`);
   };
 
   const handleRunSim = async (scenario: ScenarioName) => {
@@ -295,9 +303,9 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {(healthError || analysisError || contextError) && (
+        {(healthError || analysisError || contextError || destError) && (
           <div className="p-space-md rounded-xl bg-error-container/25 border border-error/40 text-error font-body-md">
-            {healthError || analysisError || contextError}
+            {healthError || analysisError || contextError || destError}
           </div>
         )}
 
@@ -402,11 +410,25 @@ export const DashboardPage: React.FC = () => {
           </section>
 
           {/* Calendar & .ics Downloads */}
-          <section className="lg:col-span-6 bg-surface-container/85 p-space-xl rounded-xl shadow-lg flex flex-col gap-space-md">
+          <section
+            className={`${
+              calendarExpanded ? 'lg:col-span-12' : 'lg:col-span-6'
+            } bg-surface-container/85 p-space-xl rounded-xl shadow-lg flex flex-col gap-space-md transition-all`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-space-sm">
-              <h2 className="font-headline-md text-headline-md text-on-surface">
-                Calendar Events
-              </h2>
+              <button
+                type="button"
+                onClick={() => setCalendarExpanded((v) => !v)}
+                className="flex items-center gap-space-xs text-left group"
+                title={calendarExpanded ? 'Collapse Calendar Events' : 'Expand Calendar Events side-by-side'}
+              >
+                <h2 className="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors">
+                  Calendar Events
+                </h2>
+                <span className="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary transition-colors">
+                  {calendarExpanded ? 'close_fullscreen' : 'open_in_full'}
+                </span>
+              </button>
               <div className="flex items-center gap-space-xs flex-wrap">
                 <input
                   type="date"
@@ -423,6 +445,13 @@ export const DashboardPage: React.FC = () => {
                   className="px-space-sm py-1 rounded-lg bg-surface-container-high text-on-surface font-label-mono-sm text-label-mono-sm"
                 >
                   {calendarLoading ? 'Loading...' : 'Refresh'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCalendarExpanded((v) => !v)}
+                  className="px-space-sm py-1 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 font-label-mono-sm text-label-mono-sm"
+                >
+                  {calendarExpanded ? 'Compact View' : 'Side-by-Side'}
                 </button>
               </div>
             </div>
@@ -460,30 +489,193 @@ export const DashboardPage: React.FC = () => {
 
             {calendarError && <div className="text-error text-body-sm">{calendarError}</div>}
 
-            <div className="flex flex-col gap-space-xs max-h-56 overflow-y-auto">
-              {events.length === 0 ? (
-                <div className="text-on-surface-variant text-body-sm">
-                  No events returned for {selectedDate}.
-                </div>
-              ) : (
-                events.map((ev) => (
-                  <div
-                    key={ev.event_id}
-                    className="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-0.5"
-                  >
-                    <div className="flex items-center justify-between gap-space-sm">
-                      <span className="font-medium text-on-surface text-body-sm">{ev.title}</span>
-                      <span className="font-label-mono-sm text-label-mono-sm text-tertiary">
-                        {ev.event_category || 'other'}
-                      </span>
+            {calendarExpanded ? (
+              (() => {
+                const selectedEvent =
+                  events.find((ev) => ev.event_id === selectedEventId) || events[0] || null;
+                const freeSlots = calendar?.free_slots || [];
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+                    {/* Left: Larger 2-column side-by-side event cards */}
+                    <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-space-sm">
+                      {events.length === 0 ? (
+                        <div className="md:col-span-2 text-on-surface-variant text-body-sm p-space-md bg-surface-container-low rounded-lg">
+                          No events returned for {selectedDate}.
+                        </div>
+                      ) : (
+                        events.map((ev) => {
+                          const isSelected = selectedEvent?.event_id === ev.event_id;
+                          return (
+                            <button
+                              key={ev.event_id}
+                              type="button"
+                              onClick={() => setSelectedEventId(ev.event_id)}
+                              className={`text-left p-space-md rounded-xl border transition-all flex flex-col gap-space-xs ${
+                                isSelected
+                                  ? 'bg-primary/10 border-primary/60 shadow-md'
+                                  : 'bg-surface-container-low border-outline-variant/20 hover:border-primary/40 hover:bg-surface-container-high/70'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-space-xs">
+                                <span className="font-headline-sm text-body-md font-semibold text-on-surface">
+                                  {ev.title}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-surface-container-high font-label-mono-sm text-label-mono-sm text-tertiary shrink-0">
+                                  {ev.event_category || 'other'}
+                                </span>
+                              </div>
+                              <div className="font-label-mono-sm text-label-mono-sm text-primary">
+                                {ev.start_time} → {ev.end_time}
+                              </div>
+                              <div className="text-body-sm text-on-surface-variant line-clamp-2">
+                                {ev.location || (ev.is_online ? 'Online Meeting' : 'No location')}
+                              </div>
+                              <div className="flex items-center gap-space-xs flex-wrap mt-auto pt-1">
+                                <span className="px-2 py-0.5 rounded bg-surface-container text-[11px] font-label-mono-sm text-on-surface-variant">
+                                  {ev.is_online ? 'Online' : 'In-Person'}
+                                </span>
+                                {ev.attendees && ev.attendees.length > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-surface-container text-[11px] font-label-mono-sm text-on-surface-variant">
+                                    {ev.attendees.length} attendee{ev.attendees.length > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
                     </div>
-                    <div className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
-                      {ev.start_time} → {ev.end_time} • {ev.location || (ev.is_online ? 'Online' : 'No location')}
+
+                    {/* Right: Selected Event Details + Free Slots */}
+                    <div className="lg:col-span-5 flex flex-col gap-space-md">
+                      {selectedEvent && (
+                        <div className="p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 flex flex-col gap-space-sm">
+                          <div className="flex items-start justify-between gap-space-sm">
+                            <div>
+                              <div className="font-label-mono-sm text-label-mono-sm text-tertiary uppercase">
+                                Selected Event
+                              </div>
+                              <h3 className="font-headline-md text-headline-sm text-on-surface mt-0.5">
+                                {selectedEvent.title}
+                              </h3>
+                            </div>
+                            <span className="px-space-sm py-0.5 rounded-full bg-primary/20 text-primary font-label-mono-sm text-label-mono-sm">
+                              {selectedEvent.event_category || 'other'}
+                            </span>
+                          </div>
+
+                          <div className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+                            {selectedEvent.start_time} → {selectedEvent.end_time}
+                          </div>
+
+                          <div className="text-body-sm text-on-surface">
+                            <span className="text-on-surface-variant">Location: </span>
+                            {selectedEvent.location || (selectedEvent.is_online ? 'Online Meeting' : 'Not specified')}
+                          </div>
+
+                          {selectedEvent.description && (
+                            <p className="text-body-sm text-on-surface-variant">
+                              {selectedEvent.description}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap gap-space-xs pt-1">
+                            <span className="px-2 py-0.5 rounded bg-surface-container-high font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+                              {selectedEvent.is_online ? 'Online' : 'In-Person'}
+                            </span>
+                            {selectedEvent.can_join_online && (
+                              <span className="px-2 py-0.5 rounded bg-tertiary/20 font-label-mono-sm text-label-mono-sm text-tertiary">
+                                Can Join Online
+                              </span>
+                            )}
+                            {selectedEvent.has_external_attendees && (
+                              <span className="px-2 py-0.5 rounded bg-secondary/20 font-label-mono-sm text-label-mono-sm text-secondary">
+                                External Attendees
+                              </span>
+                            )}
+                          </div>
+
+                          {selectedEvent.attendees && selectedEvent.attendees.length > 0 && (
+                            <div className="text-body-sm text-on-surface-variant">
+                              <span className="font-label-mono-sm text-label-mono-sm">Attendees: </span>
+                              {selectedEvent.attendees.join(', ')}
+                            </div>
+                          )}
+
+                          {selectedEvent.location && !selectedEvent.is_online && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDestInput(selectedEvent.location || '');
+                                setDestCoords(null);
+                              }}
+                              className="mt-1 self-start px-space-md py-1.5 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 font-label-mono-sm text-label-mono-sm"
+                            >
+                              Use Venue as Destination
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 flex flex-col gap-space-xs">
+                        <div className="font-label-mono-sm text-label-mono-sm text-tertiary uppercase">
+                          Free Slots ({freeSlots.length})
+                        </div>
+                        {freeSlots.length === 0 ? (
+                          <div className="text-body-sm text-on-surface-variant">
+                            No free slots detected for {selectedDate}.
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-1">
+                            {freeSlots.map((slot, idx) => (
+                              <div
+                                key={`${slot.start_time}-${idx}`}
+                                className="flex items-center justify-between text-body-sm font-label-mono-sm text-on-surface bg-surface-container px-space-sm py-1.5 rounded-lg"
+                              >
+                                <span>
+                                  {slot.start_time} → {slot.end_time}
+                                </span>
+                                <span className="text-tertiary">{slot.duration_minutes}m free</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                ))
-              )}
-            </div>
+                );
+              })()
+            ) : (
+              <div className="flex flex-col gap-space-xs max-h-56 overflow-y-auto">
+                {events.length === 0 ? (
+                  <div className="text-on-surface-variant text-body-sm">
+                    No events returned for {selectedDate}.
+                  </div>
+                ) : (
+                  events.map((ev) => (
+                    <button
+                      key={ev.event_id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedEventId(ev.event_id);
+                        setCalendarExpanded(true);
+                      }}
+                      className="text-left p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high/80 border border-transparent hover:border-primary/40 flex flex-col gap-0.5 transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-space-sm">
+                        <span className="font-medium text-on-surface text-body-sm">{ev.title}</span>
+                        <span className="font-label-mono-sm text-label-mono-sm text-tertiary">
+                          {ev.event_category || 'other'}
+                        </span>
+                      </div>
+                      <div className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+                        {ev.start_time} → {ev.end_time} • {ev.location || (ev.is_online ? 'Online' : 'No location')}
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </section>
         </div>
 

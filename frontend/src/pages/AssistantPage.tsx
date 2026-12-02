@@ -557,7 +557,9 @@ export const AssistantPage: React.FC = () => {
             Dispatch Approved Communication
           </button>
           {dispatchResult && (
-            <div className="text-body-sm text-on-surface-variant mt-1">{dispatchResult}</div>
+            <div className="text-body-sm text-on-surface-variant mt-1 break-all whitespace-pre-wrap overflow-x-auto">
+              {dispatchResult}
+            </div>
           )}
         </form>
       </section>

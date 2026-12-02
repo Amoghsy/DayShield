@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.routes.location import get_current_location
 from app.config import get_settings
 from app.database.models import Analysis, RecoveryAction
 from app.integrations.google_calendar import GoogleCalendarClient
@@ -326,21 +327,62 @@ async def handle_chat_message(db: Session, req: ChatMessageRequest) -> dict[str,
 
     # Schedule / full-day impact Q&A
     summary_text = _format_events_summary(events, free_slots, cal_source)
+
+    loc_resp = await get_current_location()
+    current_loc = loc_resp.get("location") if isinstance(loc_resp, dict) and loc_resp.get("available") else None
+    req_payload = (analysis.request_payload or {}) if analysis else {}
+    origin_data = current_loc or req_payload.get("origin")
+    dest_data = req_payload.get("destination")
+
+    location_parts: list[str] = []
+    if isinstance(origin_data, dict) and origin_data.get("latitude") is not None:
+        origin_label = origin_data.get("label") or origin_data.get("source") or "User location"
+        location_parts.append(
+            f"User starting location (origin): {origin_label} "
+            f"({float(origin_data['latitude']):.4f}, {float(origin_data['longitude']):.4f}, "
+            f"source={origin_data.get('source', 'unknown')})."
+        )
+    else:
+        location_parts.append("User starting location (origin): not set yet.")
+
+    if isinstance(dest_data, dict) and dest_data.get("latitude") is not None:
+        dest_label = dest_data.get("label") or "Destination"
+        location_parts.append(
+            f"Destination: {dest_label} "
+            f"({float(dest_data['latitude']):.4f}, {float(dest_data['longitude']):.4f})."
+        )
+
+    if analysis and analysis.commute_assessment:
+        ca = analysis.commute_assessment
+        eta = ca.get("estimated_travel_minutes") or ca.get("estimated_duration_minutes")
+        status_val = ca.get("status") or ca.get("risk_level")
+        location_parts.append(
+            f"Latest commute assessment: ETA {eta}m, "
+            f"delay {ca.get('delay_minutes')}m, status {status_val}."
+        )
+
+    location_summary = " ".join(location_parts)
     plan_summary = ""
     if analysis and analysis.recovery_plan:
         plan_summary = f" Latest recovery plan: {analysis.recovery_plan.get('summary', '')}"
     context_text = (
         f"Current IST time: {now_ist.strftime('%Y-%m-%d %H:%M')}. "
+        f"{location_summary} "
         f"{summary_text}{plan_summary} "
         f"Pending/approved proposals: {len(actions)}."
     )
 
     intent = "impact_analysis" if any(k in msg_lower for k in ("affect", "impact", "whole day", "plan", "delay")) else "schedule_qa"
     llm_reply = await _llm_schedule_answer(req.message, context_text)
-    reply = llm_reply or (
-        f"{summary_text}"
-        + (f" {plan_summary}" if plan_summary else " Run Live Analysis or Controlled Simulation to evaluate commute impact and recovery options.")
-    )
+    if llm_reply:
+        reply = llm_reply
+    elif any(k in msg_lower for k in ("starting location", "start location", "my location", "origin", "where am i")):
+        reply = location_summary
+    else:
+        reply = (
+            f"{location_summary} {summary_text}"
+            + (f" {plan_summary}" if plan_summary else " Run Live Analysis or Controlled Simulation to evaluate commute impact and recovery options.")
+        )
 
     return {
         "reply": reply,

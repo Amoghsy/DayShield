@@ -450,8 +450,11 @@ export const AnalysisDetailPage: React.FC = () => {
                   </div>
 
                   {act.execution_status === 'executed' && act.execution_result && (
-                    <div className="mt-2 p-space-sm rounded-lg bg-tertiary/15 text-tertiary font-label-mono-sm text-label-mono-sm">
-                      Executed Result: {JSON.stringify(act.execution_result)}
+                    <div className="mt-2 p-space-sm rounded-lg bg-tertiary/15 text-tertiary font-label-mono-sm text-label-mono-sm overflow-hidden">
+                      <div className="font-semibold mb-1">Executed Result:</div>
+                      <pre className="whitespace-pre-wrap break-all overflow-x-auto text-label-mono-sm">
+                        {JSON.stringify(act.execution_result, null, 2)}
+                      </pre>
                     </div>
                   )}
                 </div>
@@ -512,8 +515,8 @@ export const AnalysisDetailPage: React.FC = () => {
                     </td>
                     <td className="py-2 pr-4 font-label-mono-sm text-primary">{log.actor}</td>
                     <td className="py-2 pr-4 font-label-mono-sm text-tertiary">{log.event_type}</td>
-                    <td className="py-2 font-label-mono-sm text-on-surface-variant">
-                      <code>{JSON.stringify(log.details)}</code>
+                    <td className="py-2 font-label-mono-sm text-on-surface-variant max-w-md break-all">
+                      <code className="whitespace-pre-wrap break-all">{JSON.stringify(log.details)}</code>
                     </td>
                   </tr>
                 ))}
