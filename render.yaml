@@ -37,7 +37,7 @@ services:
       - key: WHATSAPP_API_VERSION
         value: v20.0
       - key: CORS_ORIGINS
-        sync: false
+        value: https://day-shield.vercel.app,https://dayshield-frontend.onrender.com,http://localhost:5173
       - key: SECRET_KEY
         generateValue: true
 

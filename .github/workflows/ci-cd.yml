@@ -36,6 +36,7 @@ jobs:
           SIMULATION_MODE: "true"
           USER_TIMEZONE: Asia/Kolkata
           WHATSAPP_TEST_MODE: "true"
+          GEMINI_API_KEY: ""
           SECRET_KEY: ci-test-secret-key
         run: pytest -v
 
