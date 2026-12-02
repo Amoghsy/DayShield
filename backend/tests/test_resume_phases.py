@@ -939,3 +939,146 @@ def test_voice_chatbot_knows_updated_starting_location(monkeypatch):
         assert "12.9733" in reply
         assert "77.6405" in reply
 
+
+def test_reschedule_requires_attendee_rsvp_before_moving_calendar(monkeypatch):
+    """Verify reschedule_event asks attendees for RSVP first, then reschedules once they agree."""
+    from datetime import datetime, timezone
+    from app.api.schemas.analysis import (
+        ActionParameters,
+        AnalysisResultResponse,
+        CommuteAssessment,
+        ImpactedEvent,
+        PriorityAssessment,
+        ProposedRecoveryAction,
+        RankedEvent,
+        RecoveryPlan,
+        ScheduleAssessment,
+    )
+
+    resched_action = ProposedRecoveryAction(
+        action_id="resched_rsvp_1",
+        action_type="reschedule_event",
+        event_id="evt_rsvp_1",
+        description="Reschedule Online Sprint Planning",
+        reason="Delayed",
+        parameters=ActionParameters(
+            new_start_time="18:00",
+            new_end_time="18:30",
+        ),
+        requires_approval=True,
+    )
+
+    async def _fake_wf(request, analysis_id=None, **kwargs):
+        return AnalysisResultResponse(
+            analysis_id=analysis_id or "rsvp_test_1",
+            status="completed",
+            simulation_mode=True,
+            created_at=datetime.now(timezone.utc),
+            commute_assessment=CommuteAssessment(
+                status="disrupted",
+                estimated_travel_minutes=45,
+                baseline_travel_minutes=20,
+                delay_minutes=25,
+                recommended_route="r1",
+                weather_context="Clear",
+                data_source="simulated",
+                confidence=0.9,
+                reasoning_summary="25m delay",
+            ),
+            schedule_assessment=ScheduleAssessment(
+                impacted_events=[
+                    ImpactedEvent(
+                        event_id="evt_rsvp_1",
+                        title="Online Sprint Planning",
+                        start_time="07:30",
+                        end_time="08:30",
+                        minutes_late=25,
+                        attendees=["catmog98931@gmail.com", "amganti23@gmail.com"],
+                    )
+                ],
+                data_source="live",
+                schedule_summary="1 event",
+            ),
+            priority_assessment=PriorityAssessment(
+                ranked_events=[
+                    RankedEvent(
+                        event_id="evt_rsvp_1",
+                        title="Online Sprint Planning",
+                        priority_score=40,
+                        priority="low",
+                        recommended_handling="reschedule",
+                        reason="Flexible",
+                    )
+                ]
+            ),
+            recovery_plan=RecoveryPlan(recovery_plan=[resched_action], summary="Reschedule with RSVP"),
+        )
+
+    monkeypatch.setattr("app.api.routes.analysis.run_analysis_workflow", _fake_wf)
+
+    calendar_calls = []
+    monkeypatch.setattr(
+        "app.services.execution_service.GmailDraftClient.send_email",
+        lambda self, recipient, subject, body: {
+            "ok": True,
+            "mode": "live",
+            "sent": True,
+            "message_id": "msg_1",
+            "thread_id": "thr_1",
+            "recipient": recipient,
+            "subject": subject,
+        },
+    )
+    monkeypatch.setattr(
+        "app.services.execution_service.GoogleCalendarClient.reschedule_event",
+        lambda self, event_id, new_start_iso, new_end_iso: (
+            calendar_calls.append((event_id, new_start_iso, new_end_iso))
+            or {"ok": True, "mode": "live", "status": "rescheduled", "event_id": event_id, "attendees": ["catmog98931@gmail.com"]}
+        ),
+    )
+
+    with TestClient(app) as client:
+        start = client.post("/api/analysis/start", json={"simulation": {"enabled": True}})
+        aid = start.json()["analysis_id"]
+        rec = client.get(f"/api/recovery/{aid}").json()["actions"][0]
+        rec_id = rec["id"]
+
+        app_res = client.post(f"/api/approval/{rec_id}/approve", json={}).json()
+        tok = app_res["approval_token"]
+
+        # 1. Execute Approved -> sends RSVP request, does NOT move calendar yet
+        exec_res = client.post(
+            "/api/actions/execute-approved",
+            json={"action_id": rec_id, "approval_token": tok},
+        )
+        assert exec_res.status_code == 200
+        assert exec_res.json()["execution_status"] == "awaiting_rsvp"
+        assert len(calendar_calls) == 0
+
+        # 2. Check RSVP when no reply yet -> still not rescheduled
+        monkeypatch.setattr(
+            "app.services.execution_service.GmailDraftClient.check_thread_rsvp_replies",
+            lambda self, thread_id: {"ok": True, "mode": "live", "agreed": False, "declined": False, "replies": []},
+        )
+        c1 = client.post(f"/api/actions/{rec_id}/confirm-rsvp", json={"force": False})
+        assert c1.status_code == 200
+        assert c1.json()["rescheduled"] is False
+        assert len(calendar_calls) == 0
+
+        # 3. Check RSVP when attendee replies "Yes, I agree" -> reschedules calendar
+        monkeypatch.setattr(
+            "app.services.execution_service.GmailDraftClient.check_thread_rsvp_replies",
+            lambda self, thread_id: {
+                "ok": True,
+                "mode": "live",
+                "agreed": True,
+                "declined": False,
+                "replies": [{"from": "catmog98931@gmail.com", "snippet": "Yes, I agree to 18:00"}],
+            },
+        )
+        c2 = client.post(f"/api/actions/{rec_id}/confirm-rsvp", json={"force": False})
+        assert c2.status_code == 200
+        assert c2.json()["rescheduled"] is True
+        assert c2.json()["execution_status"] == "executed"
+        assert len(calendar_calls) == 1
+

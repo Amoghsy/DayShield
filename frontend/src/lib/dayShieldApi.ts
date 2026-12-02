@@ -159,6 +159,19 @@ export const dayShieldApi = {
       body: { action_id: actionId, approval_token: approvalToken },
       timeoutMs: 30000,
     }),
+  confirmRescheduleRsvp: (actionId: string, force = false) =>
+    apiRequest<{
+      ok: boolean;
+      rescheduled: boolean;
+      execution_status: string;
+      message?: string;
+      rsvp_check?: Record<string, unknown>;
+      result?: Record<string, unknown>;
+    }>(`/api/actions/${encodeURIComponent(actionId)}/confirm-rsvp`, {
+      method: 'POST',
+      body: { force },
+      timeoutMs: 30000,
+    }),
   getAuditLogs: (analysisId: string) =>
     apiRequest<AuditLogsResponse>(`/api/audit/${encodeURIComponent(analysisId)}`, {
       timeoutMs: 15000,

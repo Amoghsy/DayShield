@@ -85,8 +85,86 @@ class GmailDraftClient:
             "mode": "live",
             "sent": True,
             "message_id": sent_msg.get("id"),
+            "thread_id": sent_msg.get("threadId"),
             "recipient": recipient,
             "subject": subject,
+        }
+
+    def check_thread_rsvp_replies(self, thread_id: str) -> dict[str, Any]:
+        """Inspect a Gmail thread for attendee RSVP agreement or decline replies."""
+        creds = oauth_manager.get_credentials()
+        if creds is None or not thread_id:
+            return {
+                "ok": True,
+                "mode": "simulated",
+                "agreed": False,
+                "declined": False,
+                "replies": [],
+                "note": "Google OAuth not connected or no thread_id; cannot check Gmail replies.",
+            }
+
+        scopes = set(creds.scopes or [])
+        has_read = any(
+            s in scopes
+            for s in (
+                "https://www.googleapis.com/auth/gmail.readonly",
+                "https://www.googleapis.com/auth/gmail.modify",
+                "https://mail.google.com/",
+            )
+        )
+        if not has_read:
+            return {
+                "ok": False,
+                "mode": "live",
+                "agreed": False,
+                "declined": False,
+                "replies": [],
+                "note": "Missing gmail.readonly scope to read attendee RSVP replies.",
+            }
+
+        service = build("gmail", "v1", credentials=creds, cache_discovery=False)
+        thread = (
+            service.users()
+            .threads()
+            .get(userId="me", id=thread_id, format="metadata", metadataHeaders=["From", "Subject"])
+            .execute()
+        )
+        messages = thread.get("messages", [])
+        replies: list[dict[str, str]] = []
+        agreed = False
+        declined = False
+
+        positive_words = (
+            "yes", "agree", "agreed", "ok", "okay", "sure", "works",
+            "fine", "confirm", "confirmed", "approve", "approved", "go ahead",
+        )
+        negative_words = (
+            "no", "nope", "can't", "cannot", "unavailable", "decline",
+            "declined", "busy", "conflict", "doesn't work", "does not work",
+        )
+
+        # Skip messages[0] (our own outbound RSVP request)
+        for msg in messages[1:]:
+            headers = {
+                h["name"].lower(): h["value"]
+                for h in msg.get("payload", {}).get("headers", [])
+                if "name" in h and "value" in h
+            }
+            sender = headers.get("from", "unknown")
+            snippet = (msg.get("snippet") or "").strip()
+            low = snippet.lower()
+            if any(w in low for w in negative_words):
+                declined = True
+            elif any(w in low for w in positive_words):
+                agreed = True
+            replies.append({"from": sender, "snippet": snippet})
+
+        return {
+            "ok": True,
+            "mode": "live",
+            "agreed": agreed and not declined,
+            "declined": declined,
+            "replies": replies,
         }
 
     def fetch_schedule_relevant_emails(

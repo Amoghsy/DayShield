@@ -125,29 +125,81 @@ async def execute_approved_action(
             message_body=str(params.get("body", action.description)),
         )
     elif action.action_type == "reschedule_event":
+        ev_match = next(
+            (e for e in schedule.impacted_events if e.event_id == action.event_id),
+            None,
+        )
+        raw_rec = str(params.get("recipient", "")).strip()
+        rec_list: list[str] = [r.strip() for r in raw_rec.split(",") if r.strip()]
+        if ev_match:
+            for em in (ev_match.attendees or []):
+                if em and em not in rec_list:
+                    rec_list.append(em)
+
+        ev_title = ev_match.title if ev_match else "Meeting"
+        new_start = str(params.get("new_start_time", ""))
+        new_end = str(params.get("new_end_time", ""))
+
+        # If there are other attendees and RSVP hasn't been confirmed yet,
+        # ask attendees for RSVP first instead of immediately moving the event.
+        if rec_list and not params.get("rsvp_confirmed"):
+            rsvp_email = GmailDraftClient().send_email(
+                recipient=", ".join(rec_list),
+                subject=f"Reschedule Request (RSVP): {ev_title} -> {new_start}-{new_end}",
+                body=(
+                    f"Hi,\n\n"
+                    f"Due to commute/schedule adjustments, would you agree to reschedule "
+                    f"'{ev_title}' to {new_start} - {new_end}?\n\n"
+                    f"Please reply 'YES' or 'AGREE' to confirm, and we will update the calendar invite.\n\n"
+                    f"Sent via DayShield (awaiting attendee RSVP)."
+                ),
+            )
+            result = {
+                "ok": True,
+                "mode": rsvp_email.get("mode", "simulated"),
+                "status": "awaiting_rsvp",
+                "attendees": rec_list,
+                "proposed_start": new_start,
+                "proposed_end": new_end,
+                "rsvp_email": rsvp_email,
+                "message": (
+                    f"RSVP request sent to {', '.join(rec_list)}. "
+                    "Waiting for attendees to agree before rescheduling the calendar event."
+                ),
+            }
+            action.execution_status = "awaiting_rsvp"
+            action.execution_result = result
+            db.commit()
+            record_audit(
+                db,
+                analysis_id=action.analysis_id,
+                actor="executor",
+                event_type="reschedule_rsvp_requested",
+                simulation_mode=sim_mode,
+                details={
+                    "action_record_id": action.id,
+                    "action_type": action.action_type,
+                    "result": result,
+                },
+            )
+            return {
+                "ok": True,
+                "action_record_id": action.id,
+                "action_type": action.action_type,
+                "execution_status": action.execution_status,
+                "result": result,
+            }
+
         result = GoogleCalendarClient().reschedule_event(
             event_id=str(action.event_id or ""),
-            new_start_iso=str(params.get("new_start_time", "")),
-            new_end_iso=str(params.get("new_end_time", "")),
+            new_start_iso=new_start,
+            new_end_iso=new_end,
         )
         if result.get("ok") and result.get("mode") == "live":
-            ev_match = next(
-                (e for e in schedule.impacted_events if e.event_id == action.event_id),
-                None,
-            )
-            raw_rec = str(params.get("recipient", "")).strip()
-            rec_list: list[str] = [r.strip() for r in raw_rec.split(",") if r.strip()]
             for em in (result.get("attendees") or []):
                 if em and em not in rec_list:
                     rec_list.append(em)
-            if ev_match:
-                for em in (ev_match.attendees or []):
-                    if em and em not in rec_list:
-                        rec_list.append(em)
             if rec_list:
-                ev_title = ev_match.title if ev_match else "Meeting"
-                new_start = params.get("new_start_time", "")
-                new_end = params.get("new_end_time", "")
                 email_res = GmailDraftClient().send_email(
                     recipient=", ".join(rec_list),
                     subject=f"Meeting Rescheduled: {ev_title}",
@@ -188,5 +240,118 @@ async def execute_approved_action(
     return {
         "action_id": action.id,
         "execution_status": "executed",
+        "result": result,
+    }
+
+
+async def confirm_reschedule_rsvp(
+    db: Session,
+    *,
+    action_record_id: str,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Check attendee RSVP replies (or force-confirm) and execute the calendar reschedule."""
+    action = db.query(RecoveryAction).filter(RecoveryAction.id == action_record_id).first()
+    if action is None:
+        raise ValueError(f"RecoveryAction '{action_record_id}' not found.")
+    if action.action_type != "reschedule_event":
+        raise PermissionError("RSVP confirmation only applies to reschedule_event actions.")
+    if action.execution_status == "executed":
+        raise PermissionError("Reschedule action was already executed.")
+    if action.execution_status != "awaiting_rsvp":
+        raise PermissionError("Action is not awaiting attendee RSVP.")
+
+    analysis = db.query(Analysis).filter(Analysis.id == action.analysis_id).first()
+    sim_mode = analysis.simulation_mode if analysis else False
+    schedule = ScheduleAssessment.model_validate(
+        (analysis.schedule_assessment if analysis and analysis.schedule_assessment else {"impacted_events": []})
+    )
+    ev_match = next(
+        (e for e in schedule.impacted_events if e.event_id == action.event_id),
+        None,
+    )
+    ev_title = ev_match.title if ev_match else "Meeting"
+
+    prev_res = action.execution_result or {}
+    rsvp_email = prev_res.get("rsvp_email") or {}
+    thread_id = str(rsvp_email.get("thread_id") or "")
+    rec_list: list[str] = list(prev_res.get("attendees") or [])
+
+    rsvp_check: dict[str, Any] = {"agreed": force, "declined": False, "replies": [], "forced": force}
+    if not force:
+        rsvp_check = GmailDraftClient().check_thread_rsvp_replies(thread_id)
+        if rsvp_check.get("declined"):
+            prev_res["rsvp_check"] = rsvp_check
+            action.execution_result = prev_res
+            db.commit()
+            return {
+                "ok": True,
+                "rescheduled": False,
+                "execution_status": action.execution_status,
+                "rsvp_check": rsvp_check,
+                "message": "An attendee declined the proposed reschedule time.",
+            }
+        if not rsvp_check.get("agreed"):
+            prev_res["rsvp_check"] = rsvp_check
+            action.execution_result = prev_res
+            db.commit()
+            return {
+                "ok": True,
+                "rescheduled": False,
+                "execution_status": action.execution_status,
+                "rsvp_check": rsvp_check,
+                "message": rsvp_check.get("note") or "No attendee RSVP agreement reply found yet.",
+            }
+
+    params = action.parameters or {}
+    new_start = str(params.get("new_start_time", ""))
+    new_end = str(params.get("new_end_time", ""))
+    result = GoogleCalendarClient().reschedule_event(
+        event_id=str(action.event_id or ""),
+        new_start_iso=new_start,
+        new_end_iso=new_end,
+    )
+    if result.get("ok") and result.get("mode") == "live":
+        for em in (result.get("attendees") or []):
+            if em and em not in rec_list:
+                rec_list.append(em)
+        if rec_list:
+            email_res = GmailDraftClient().send_email(
+                recipient=", ".join(rec_list),
+                subject=f"Meeting Rescheduled: {ev_title}",
+                body=(
+                    f"Hi,\n\n"
+                    f"Thank you for confirming. '{ev_title}' has been rescheduled to {new_start} - {new_end}.\n\n"
+                    f"Calendar link: {result.get('html_link') or 'Updated on Google Calendar'}\n\n"
+                    f"Sent via DayShield (attendee-confirmed)."
+                ),
+            )
+            result["email_notification"] = email_res
+
+    result["rsvp_check"] = rsvp_check
+    action.execution_status = "executed"
+    action.execution_result = result
+    db.commit()
+
+    record_audit(
+        db,
+        analysis_id=action.analysis_id,
+        actor="executor",
+        event_type="reschedule_rsvp_confirmed",
+        simulation_mode=sim_mode,
+        details={
+            "action_record_id": action.id,
+            "action_type": action.action_type,
+            "forced": force,
+            "result": result,
+        },
+    )
+
+    return {
+        "ok": True,
+        "rescheduled": True,
+        "action_id": action.id,
+        "execution_status": "executed",
+        "rsvp_check": rsvp_check,
         "result": result,
     }

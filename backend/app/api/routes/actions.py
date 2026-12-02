@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database.database import get_db
 from app.database.models import Analysis, RecoveryAction
 from app.services.audit_service import get_audit_trail
-from app.services.execution_service import execute_approved_action
+from app.services.execution_service import confirm_reschedule_rsvp, execute_approved_action
 
 router = APIRouter(tags=["Recovery & Audit"])
 
@@ -35,6 +35,34 @@ async def execute_approved(
             db,
             action_record_id=body.action_id,
             approval_token=body.approval_token,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+class ConfirmRsvpRequest(BaseModel):
+    """Optional override to force reschedule confirmation even without email reply."""
+
+    force: bool = False
+
+
+@router.post(
+    "/api/actions/{action_record_id}/confirm-rsvp",
+    summary="Check attendee RSVP replies and complete rescheduling if agreed",
+)
+async def confirm_rsvp(
+    action_record_id: str,
+    body: ConfirmRsvpRequest | None = None,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Check Gmail thread for attendee RSVP agreement, or force-confirm if requested."""
+    try:
+        return await confirm_reschedule_rsvp(
+            db,
+            action_record_id=action_record_id,
+            force=bool(body.force) if body else False,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

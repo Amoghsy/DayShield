@@ -135,7 +135,9 @@ export const AnalysisDetailPage: React.FC = () => {
           : undefined;
       const recOverride =
         recipientInputs[action.id]?.trim() ||
-        (action.validation_status !== 'valid' ? fallbackRec : undefined);
+        (action.action_type !== 'reschedule_event' && action.validation_status !== 'valid'
+          ? fallbackRec
+          : undefined);
       const resp = await dayShieldApi.approveAction(action.id, recOverride);
       setApprovalToken(action.id, resp.approval_token);
       setActionFeedback(`Approved ${action.action_type} (token expires ${resp.expires_at}).`);
@@ -180,6 +182,30 @@ export const AnalysisDetailPage: React.FC = () => {
       await refreshDetails(id);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Execution failed.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleConfirmRsvp = async (action: RecoveryActionRecord, force = false) => {
+    if (!id) return;
+    setBusyActionId(action.id);
+    setActionFeedback(null);
+    setError(null);
+    try {
+      const resp = await dayShieldApi.confirmRescheduleRsvp(action.id, force);
+      if (resp.rescheduled) {
+        setActionFeedback(
+          force
+            ? 'Confirmed & rescheduled on Google Calendar.'
+            : 'Attendees agreed! Meeting rescheduled on Google Calendar.',
+        );
+      } else {
+        setActionFeedback(resp.message || 'No attendee RSVP confirmation received yet.');
+      }
+      await refreshDetails(id);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : 'Failed to check RSVP.');
     } finally {
       setBusyActionId(null);
     }
@@ -418,25 +444,33 @@ export const AnalysisDetailPage: React.FC = () => {
                     {JSON.stringify(act.parameters, null, 2)}
                   </pre>
 
-                  {isComm && act.approval_status === 'pending' && (
-                    <div className="mt-1">
-                      <label className="block font-label-mono-sm text-label-mono-sm text-on-surface-variant mb-1">
-                        Recipient Override (required if empty or invalid)
-                      </label>
-                      <input
-                        value={recipientInputs[act.id] ?? defaultRec}
-                        onChange={(e) =>
-                          setRecipientInputs((prev) => ({ ...prev, [act.id]: e.target.value }))
-                        }
-                        placeholder={
-                          act.action_type === 'send_whatsapp'
-                            ? '+919876543210'
-                            : 'catmog98931@gmail.com'
-                        }
-                        className="w-full max-w-md px-space-sm py-space-xs rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-body-sm"
-                      />
-                    </div>
-                  )}
+                  {(isComm || act.action_type === 'reschedule_event') &&
+                    act.approval_status === 'pending' && (
+                      <div className="mt-1">
+                        <label className="block font-label-mono-sm text-label-mono-sm text-on-surface-variant mb-1">
+                          {act.action_type === 'reschedule_event'
+                            ? 'Attendees for RSVP (optional comma-separated emails)'
+                            : 'Recipient Override (required if empty or invalid)'}
+                        </label>
+                        <input
+                          value={
+                            recipientInputs[act.id] ??
+                            (act.action_type === 'reschedule_event' ? rawRec : defaultRec)
+                          }
+                          onChange={(e) =>
+                            setRecipientInputs((prev) => ({ ...prev, [act.id]: e.target.value }))
+                          }
+                          placeholder={
+                            act.action_type === 'send_whatsapp'
+                              ? '+919876543210'
+                              : act.action_type === 'reschedule_event'
+                                ? 'catmog98931@gmail.com, amganti23@gmail.com'
+                                : 'catmog98931@gmail.com'
+                          }
+                          className="w-full max-w-md px-space-sm py-space-xs rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-body-sm"
+                        />
+                      </div>
+                    )}
 
                   <div className="flex flex-wrap gap-space-sm mt-2">
                     <button
@@ -457,22 +491,53 @@ export const AnalysisDetailPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={!canExec}
+                      disabled={!canExec || act.execution_status === 'awaiting_rsvp'}
                       onClick={() => handleExecute(act)}
                       className="px-space-md py-space-xs rounded-lg bg-primary text-on-primary font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
                     >
-                      Execute Approved
+                      {act.action_type === 'reschedule_event' ? 'Send RSVP / Execute' : 'Execute Approved'}
                     </button>
+                    {act.execution_status === 'awaiting_rsvp' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyActionId === act.id}
+                          onClick={() => handleConfirmRsvp(act, false)}
+                          className="px-space-md py-space-xs rounded-lg bg-secondary text-on-secondary font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
+                        >
+                          Check Attendee RSVP &amp; Reschedule
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyActionId === act.id}
+                          onClick={() => handleConfirmRsvp(act, true)}
+                          className="px-space-md py-space-xs rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-40"
+                        >
+                          Confirm &amp; Reschedule Now
+                        </button>
+                      </>
+                    )}
                   </div>
 
-                  {act.execution_status === 'executed' && act.execution_result && (
-                    <div className="mt-2 p-space-sm rounded-lg bg-tertiary/15 text-tertiary font-label-mono-sm text-label-mono-sm overflow-hidden">
-                      <div className="font-semibold mb-1">Executed Result:</div>
-                      <pre className="whitespace-pre-wrap break-all overflow-x-auto text-label-mono-sm">
-                        {JSON.stringify(act.execution_result, null, 2)}
-                      </pre>
-                    </div>
-                  )}
+                  {(act.execution_status === 'executed' || act.execution_status === 'awaiting_rsvp') &&
+                    act.execution_result && (
+                      <div
+                        className={`mt-2 p-space-sm rounded-lg font-label-mono-sm text-label-mono-sm overflow-hidden ${
+                          act.execution_status === 'awaiting_rsvp'
+                            ? 'bg-secondary/15 text-secondary'
+                            : 'bg-tertiary/15 text-tertiary'
+                        }`}
+                      >
+                        <div className="font-semibold mb-1">
+                          {act.execution_status === 'awaiting_rsvp'
+                            ? 'Awaiting Attendee RSVP:'
+                            : 'Executed Result:'}
+                        </div>
+                        <pre className="whitespace-pre-wrap break-all overflow-x-auto text-label-mono-sm">
+                          {JSON.stringify(act.execution_result, null, 2)}
+                        </pre>
+                      </div>
+                    )}
                 </div>
               );
             })
