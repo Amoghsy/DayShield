@@ -2,7 +2,7 @@
 
 **Detected Project Type:** AI/ML & Multi-Agent System, Web Application, Developer Tool (Git CLI & Hooks)
 
-DayShield is an approval-first, multi-agent schedule recovery platform powered by **Google ADK**, **FastAPI**, **FastMCP**, and **SQLite/SQLAlchemy**. It detects commute and schedule disruptions across full-day itineraries, scores commitment priorities deterministically, and enforces an HMAC-signed approval gate before any external action.
+This project is an AI/ML and multi-agent system, web application, and developer tool built with FastAPI, Uvicorn, SQLAlchemy, Google ADK, and Google GenAI. It incorporates specific agents like `commute_agent`, `priority_agent`, `recovery_agent`, and `schedule_agent` that utilize MCP tools for calendar, email, routing, and weather interactions. The system further features a frontend, a CLI tool, observability, and routes for diverse functionality including actions, approval, analysis, and integrations.
 
 ## AI Agents & Deterministic Safety
 
