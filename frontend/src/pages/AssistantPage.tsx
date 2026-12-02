@@ -67,7 +67,7 @@ export const AssistantPage: React.FC = () => {
   const [dispatchConfirmed, setDispatchConfirmed] = useState(false);
   const [dispatchResult, setDispatchResult] = useState<string | null>(null);
 
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
 
   const speakAudio = useCallback(
     (text: string) => {
@@ -85,7 +85,9 @@ export const AssistantPage: React.FC = () => {
   );
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > 1 && chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
   }, [messages]);
 
   useEffect(() => {
@@ -263,9 +265,9 @@ export const AssistantPage: React.FC = () => {
 
   return (
     <div className="flex flex-col w-full px-margin-mobile lg:px-margin py-space-xl max-w-[1440px] mx-auto gap-space-xl">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-xl">
-        {/* Left: Speaking Robot & Voice Controls */}
-        <div className="lg:col-span-4 bg-surface-container p-space-xl rounded-xl shadow-lg flex flex-col items-center gap-space-md">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-xl items-start">
+        {/* Left: Speaking Robot & Active Briefing Context */}
+        <div className="lg:col-span-4 flex flex-col gap-space-md">
           <SpeakingRobot
             status={robotState}
             caption={robotCaption}
@@ -273,55 +275,117 @@ export const AssistantPage: React.FC = () => {
             onToggleVoice={() => setVoiceEnabled((v) => !v)}
             onReplay={() => speakAudio(robotCaption)}
           />
-          <div className="flex items-center gap-space-sm flex-wrap justify-center">
-            <label className="flex items-center gap-2 text-body-sm text-on-surface">
-              <input
-                type="checkbox"
-                checked={voiceEnabled}
-                onChange={(e) => setVoiceEnabled(e.target.checked)}
-              />
-              Speak Replies (TTS)
-            </label>
-            <button
-              type="button"
-              onClick={() => window.speechSynthesis?.cancel()}
-              className="px-3 py-1 rounded-lg bg-surface-container-high text-on-surface font-label-mono-sm text-label-mono-sm"
-            >
-              Stop Voice
-            </button>
+
+          <div className="bg-surface-container p-space-lg rounded-xl shadow-lg flex flex-col gap-space-sm">
+            <div className="flex items-center justify-between">
+              <span className="font-label-mono-sm text-label-mono-sm text-on-surface-variant uppercase tracking-wider">
+                Active Briefing Context
+              </span>
+              <span className="font-label-mono-sm text-label-mono-sm text-tertiary">
+                {activeAnalysis
+                  ? `+${activeAnalysis.commute_assessment?.delay_minutes ?? 0}m Shift`
+                  : 'Live Ready'}
+              </span>
+            </div>
+            <div className="flex justify-between text-body-sm">
+              <span className="text-on-surface-variant">Origin</span>
+              <span className="text-on-surface font-medium truncate max-w-[60%]">
+                {origin?.label || 'Not set'}
+              </span>
+            </div>
+            <div className="flex justify-between text-body-sm">
+              <span className="text-on-surface-variant">Guardrail</span>
+              <span className="text-tertiary font-label-mono-sm">Read-Only • Token Gated</span>
+            </div>
+            {activeAnalysis ? (
+              <Link
+                to={`/analysis/${activeAnalysis.analysis_id}`}
+                className="mt-1 w-full py-space-xs px-space-md rounded-lg bg-surface-container-high hover:bg-surface-bright text-primary font-label-mono-sm text-label-mono-sm flex items-center justify-between"
+              >
+                <span>Open Analysis Detail ({activeAnalysis.analysis_id.slice(0, 8)})</span>
+                <span>→</span>
+              </Link>
+            ) : (
+              <Link
+                to="/run"
+                className="mt-1 w-full py-space-xs px-space-md rounded-lg bg-surface-container-high hover:bg-surface-bright text-primary font-label-mono-sm text-label-mono-sm flex items-center justify-between"
+              >
+                <span>Run Live Analysis</span>
+                <span>→</span>
+              </Link>
+            )}
           </div>
-          <div className="flex gap-space-sm flex-wrap justify-center">
-            <button
-              type="button"
-              onClick={handleToggleMicFallback}
-              className={`px-space-md py-space-xs rounded-lg font-label-mono-sm text-label-mono-sm font-semibold ${
-                isRecording ? 'bg-error text-on-error' : 'bg-primary text-on-primary'
-              }`}
-            >
-              {isRecording ? 'Stop & Transcribe Mic' : 'Record Voice (Backend STT)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsVoiceModalOpen(true)}
-              className="px-space-md py-space-xs rounded-lg bg-surface-container-high text-on-surface font-label-mono-sm text-label-mono-sm"
-            >
-              Browser Speech Modal
-            </button>
-          </div>
-          {voiceStatus && (
-            <div className="text-body-sm text-tertiary text-center">{voiceStatus}</div>
-          )}
         </div>
 
-        {/* Right: Chat Transcript */}
-        <div className="lg:col-span-8 bg-surface-container p-space-xl rounded-xl shadow-lg flex flex-col gap-space-md">
-          <div className="flex items-center justify-between">
-            <h1 className="font-headline-md text-headline-md text-on-surface">
-              DayShield Voice Assistant
-            </h1>
-            <span className="font-label-mono-sm text-label-mono-sm text-on-surface-variant">
-              POST /api/chatbot/message
-            </span>
+        {/* Right: DayShield AI Assistant */}
+        <div className="lg:col-span-8 bg-surface-container p-space-xl rounded-xl shadow-lg flex flex-col gap-space-md min-h-[540px]">
+          <div className="flex items-center justify-between flex-wrap gap-space-sm border-b border-outline-variant/20 pb-space-sm">
+            <div className="flex items-center gap-space-sm">
+              <span className="w-2.5 h-2.5 rounded-full bg-tertiary animate-pulse" />
+              <h1 className="font-headline-md text-headline-md text-on-surface">
+                DayShield AI Assistant
+              </h1>
+              <span className="px-2 py-0.5 rounded-full bg-surface-container-high font-label-mono-sm text-label-mono-sm text-on-surface-variant">
+                Advisory Mode
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setMessages([
+                  {
+                    id: 'init',
+                    role: 'assistant',
+                    timestamp: 'Ready',
+                    text: 'Hi, I am DayShield AI. Ask me by voice or text about today’s calendar events, whole-day impact, or approved emails, WhatsApp messages, and reschedules.',
+                  },
+                ])
+              }
+              className="px-3 py-1 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-mono-sm text-label-mono-sm"
+            >
+              Reset
+            </button>
+          </div>
+
+          <div
+            ref={chatContainerRef}
+            className="flex-1 min-h-[280px] max-h-[380px] overflow-y-auto bg-surface-container-low p-space-md rounded-xl flex flex-col gap-space-sm"
+          >
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className={`p-space-md rounded-lg max-w-[85%] ${
+                  m.role === 'user'
+                    ? 'self-end bg-primary/20 text-on-surface'
+                    : 'self-start bg-surface-container text-on-surface'
+                }`}
+              >
+                <div className="font-label-mono-sm text-label-mono-sm text-on-surface-variant mb-1 flex items-center justify-between gap-2">
+                  <span>
+                    {m.role === 'user' ? 'You' : 'DayShield AI'} • {m.timestamp}
+                  </span>
+                  {m.role === 'assistant' && (
+                    <button
+                      type="button"
+                      onClick={() => speakAudio(m.text)}
+                      title="Speak message"
+                      className="text-tertiary hover:text-primary"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">volume_up</span>
+                    </button>
+                  )}
+                </div>
+                <div className="text-body-md whitespace-pre-wrap">{m.text}</div>
+                {m.actionLink && (
+                  <Link
+                    to={m.actionLink.to}
+                    className="inline-block mt-2 font-label-mono-sm text-label-mono-sm text-primary underline"
+                  >
+                    {m.actionLink.label} →
+                  </Link>
+                )}
+              </div>
+            ))}
           </div>
 
           <div className="flex flex-wrap gap-space-xs">
@@ -337,48 +401,45 @@ export const AssistantPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex-1 min-h-[280px] max-h-[380px] overflow-y-auto bg-surface-container-low p-space-md rounded-xl flex flex-col gap-space-sm">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`p-space-md rounded-lg max-w-[85%] ${
-                  m.role === 'user'
-                    ? 'self-end bg-primary/20 text-on-surface'
-                    : 'self-start bg-surface-container text-on-surface'
-                }`}
-              >
-                <div className="font-label-mono-sm text-label-mono-sm text-on-surface-variant mb-1">
-                  {m.role === 'user' ? 'You' : 'DayShield'} • {m.timestamp}
-                </div>
-                <div className="text-body-md whitespace-pre-wrap">{m.text}</div>
-                {m.actionLink && (
-                  <Link
-                    to={m.actionLink.to}
-                    className="inline-block mt-2 font-label-mono-sm text-label-mono-sm text-primary underline"
-                  >
-                    {m.actionLink.label} →
-                  </Link>
-                )}
-              </div>
-            ))}
-            <div ref={chatEndRef} />
-          </div>
+          {voiceStatus && (
+            <div className="text-body-sm text-tertiary">{voiceStatus}</div>
+          )}
 
-          <div className="flex gap-space-sm">
+          <div className="flex gap-space-sm flex-wrap sm:flex-nowrap">
             <input
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-              placeholder="Ask about today's events, delays, or say 'approve and send email to ...'"
+              placeholder="Ask DayShield AI about delays, schedule risk, or recovery steps..."
               className="flex-1 px-space-md py-space-sm rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface"
             />
+            <button
+              type="button"
+              onClick={() => setIsVoiceModalOpen(true)}
+              className="px-space-md py-space-sm rounded-lg bg-secondary/20 text-secondary hover:bg-secondary/30 font-label-mono-sm text-label-mono-sm font-semibold flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-[16px]">mic</span>
+              <span>Speak</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleMicFallback}
+              className={`px-space-md py-space-sm rounded-lg font-label-mono-sm text-label-mono-sm font-semibold ${
+                isRecording
+                  ? 'bg-error text-on-error'
+                  : 'bg-surface-container-high text-on-surface hover:bg-surface-bright'
+              }`}
+              title="Backend audio transcription fallback"
+            >
+              {isRecording ? 'Stop Mic' : 'Rec STT'}
+            </button>
             <button
               type="button"
               disabled={sending || !queryInput.trim()}
               onClick={() => handleSendMessage()}
               className="px-space-lg py-space-sm rounded-lg bg-primary text-on-primary font-label-mono-sm text-label-mono-sm font-semibold disabled:opacity-50"
             >
-              {sending ? 'Sending...' : 'Send'}
+              {sending ? '...' : 'Ask'}
             </button>
           </div>
         </div>

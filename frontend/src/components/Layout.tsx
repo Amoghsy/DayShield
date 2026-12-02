@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDayShield } from '../context/DayShieldContext';
+import { AIAgentAvatar } from './AIAgentAvatar';
 import { CursorEffects } from './CursorEffects';
-import { FloatingChatbotWidget } from './FloatingChatbotWidget';
 import { TelemetryBackdrop } from './TelemetryBackdrop';
 
 interface LayoutProps {
@@ -57,6 +57,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, minimalHeader = false 
   useEffect(() => {
     setMobileMenuOpen(false);
     setNotifOpen(false);
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [location.pathname]);
 
   const latestId = activeAnalysis?.analysis_id || sessionHistory[0]?.analysis_id;
@@ -262,8 +263,23 @@ export const Layout: React.FC<LayoutProps> = ({ children, minimalHeader = false 
 
       <main className="w-full pt-20 flex-1 relative z-10">{children}</main>
 
-      {/* Floating Ask DayShield AI Popup Chatbot */}
-      {location.pathname !== '/assistant' && <FloatingChatbotWidget />}
+      {/* Floating Ask DayShield AI Trigger -> /assistant */}
+      {location.pathname !== '/assistant' && (
+        <aside className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 z-40 group flex items-center gap-space-md">
+          <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none px-space-md py-space-xs rounded-lg bg-surface-container-highest shadow-xl">
+            <span className="font-label-mono-sm text-label-mono-sm text-on-surface">
+              Ask DayShield AI
+            </span>
+          </div>
+          <Link
+            to="/assistant"
+            aria-label="Ask DayShield AI"
+            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-surface-container-high/95 backdrop-blur-md border border-primary/40 flex items-center justify-center shadow-[0_0_36px_rgba(160,120,255,0.45),0_0_16px_rgba(123,208,255,0.35)] hover:scale-110 active:scale-95 transition-all overflow-hidden"
+          >
+            <AIAgentAvatar sizeClass="w-14 h-14 sm:w-[70px] sm:h-[70px]" />
+          </Link>
+        </aside>
+      )}
 
       <footer className="w-full bg-surface-container-lowest/90 backdrop-blur-md py-space-xl mt-auto relative z-10">
         <div className="w-full px-margin-mobile lg:px-margin flex flex-col sm:flex-row items-center justify-between gap-space-md">
