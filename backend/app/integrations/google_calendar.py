@@ -359,3 +359,72 @@ class GoogleCalendarClient:
             "attendees": [a.get("email") for a in (updated.get("attendees") or []) if a.get("email")],
             "html_link": updated.get("htmlLink"),
         }
+
+    def check_event_rsvp_status(self, event_id: str) -> dict[str, Any]:
+        """Check Google Calendar attendees' responseStatus (accepted/declined) for an event."""
+        creds = oauth_manager.get_credentials()
+        if creds is None or not event_id:
+            return {
+                "ok": True,
+                "mode": "simulated",
+                "agreed": False,
+                "declined": False,
+                "accepted_by": [],
+                "declined_by": [],
+            }
+
+        service = build("calendar", "v3", credentials=creds, cache_discovery=False)
+        candidate_cals: list[str] = []
+        mapped_cal = _EVENT_CALENDAR_MAP.get(event_id)
+        if mapped_cal:
+            candidate_cals.append(mapped_cal)
+        if "primary" not in candidate_cals:
+            candidate_cals.append("primary")
+        try:
+            cal_list = service.calendarList().list().execute()
+            for c in cal_list.get("items", []):
+                cid = c.get("id")
+                if cid and cid not in candidate_cals:
+                    candidate_cals.append(cid)
+        except Exception:
+            pass
+
+        ev = None
+        for cid in candidate_cals:
+            try:
+                ev = service.events().get(calendarId=cid, eventId=event_id).execute()
+                break
+            except Exception:
+                continue
+
+        if ev is None:
+            return {
+                "ok": False,
+                "mode": "live",
+                "agreed": False,
+                "declined": False,
+                "accepted_by": [],
+                "declined_by": [],
+                "note": "Event not found on Google Calendar.",
+            }
+
+        accepted_by: list[str] = []
+        declined_by: list[str] = []
+        for att in ev.get("attendees", []):
+            if att.get("organizer") or att.get("self"):
+                continue
+            email = att.get("email") or "attendee"
+            resp = att.get("responseStatus")
+            if resp == "accepted":
+                accepted_by.append(email)
+            elif resp == "declined":
+                declined_by.append(email)
+
+        return {
+            "ok": True,
+            "mode": "live",
+            "agreed": len(accepted_by) > 0 and len(declined_by) == 0,
+            "declined": len(declined_by) > 0,
+            "accepted_by": accepted_by,
+            "declined_by": declined_by,
+        }

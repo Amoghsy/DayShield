@@ -1019,7 +1019,7 @@ def test_reschedule_requires_attendee_rsvp_before_moving_calendar(monkeypatch):
     calendar_calls = []
     monkeypatch.setattr(
         "app.services.execution_service.GmailDraftClient.send_email",
-        lambda self, recipient, subject, body: {
+        lambda self, recipient, subject, body, **kwargs: {
             "ok": True,
             "mode": "live",
             "sent": True,
@@ -1058,17 +1058,21 @@ def test_reschedule_requires_attendee_rsvp_before_moving_calendar(monkeypatch):
         # 2. Check RSVP when no reply yet -> still not rescheduled
         monkeypatch.setattr(
             "app.services.execution_service.GmailDraftClient.check_thread_rsvp_replies",
-            lambda self, thread_id: {"ok": True, "mode": "live", "agreed": False, "declined": False, "replies": []},
+            lambda self, thread_id, **kwargs: {"ok": True, "mode": "live", "agreed": False, "declined": False, "replies": []},
+        )
+        monkeypatch.setattr(
+            "app.services.execution_service.GoogleCalendarClient.check_event_rsvp_status",
+            lambda self, event_id: {"ok": True, "mode": "live", "agreed": False, "declined": False, "accepted_by": [], "declined_by": []},
         )
         c1 = client.post(f"/api/actions/{rec_id}/confirm-rsvp", json={"force": False})
         assert c1.status_code == 200
         assert c1.json()["rescheduled"] is False
         assert len(calendar_calls) == 0
 
-        # 3. Check RSVP when attendee replies "Yes, I agree" -> reschedules calendar
+        # 3. Check RSVP when attendee accepts on Google Calendar (or replies "Yes") -> reschedules calendar
         monkeypatch.setattr(
             "app.services.execution_service.GmailDraftClient.check_thread_rsvp_replies",
-            lambda self, thread_id: {
+            lambda self, thread_id, **kwargs: {
                 "ok": True,
                 "mode": "live",
                 "agreed": True,
