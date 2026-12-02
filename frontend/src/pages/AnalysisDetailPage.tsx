@@ -364,15 +364,31 @@ export const AnalysisDetailPage: React.FC = () => {
                 Boolean(approvalTokens[act.id]) &&
                 busyActionId !== act.id;
 
+              const matchedImpact = schedule?.impacted_events?.find(
+                (ev) => ev.event_id === act.event_id,
+              );
+              const matchedRanked = priority?.ranked_events?.find(
+                (ev) => ev.event_id === act.event_id,
+              );
+              const eventTitle = matchedImpact?.title || matchedRanked?.title || null;
+
               return (
                 <div
                   key={act.id}
                   className="bg-surface-container p-space-xl rounded-xl shadow-md flex flex-col gap-space-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-space-sm">
-                    <span className="font-headline-sm text-headline-sm text-on-surface">
-                      {act.action_type}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-space-sm">
+                      <span className="font-headline-sm text-headline-sm text-on-surface">
+                        {act.action_type}
+                      </span>
+                      {eventTitle && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label-mono-sm text-label-mono-sm">
+                          Event: {eventTitle}
+                          {matchedImpact ? ` (${matchedImpact.start_time} → ${matchedImpact.end_time})` : ''}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2 font-label-mono-sm text-label-mono-sm">
                       <span
                         className={`px-2 py-0.5 rounded-full ${
