@@ -73,13 +73,32 @@ export const AssistantPage: React.FC = () => {
     (text: string) => {
       if (!voiceEnabled) return;
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-IN';
-      utterance.rate = 1.02;
-      utterance.onstart = () => setRobotState('speaking');
-      utterance.onend = () => setRobotState('idle');
-      window.speechSynthesis.speak(utterance);
+      try {
+        const synth = window.speechSynthesis;
+        synth.cancel();
+        if (synth.paused) synth.resume();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        const voices = synth.getVoices();
+        const chosen =
+          voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
+          voices[0];
+        if (chosen) {
+          utterance.voice = chosen;
+          utterance.lang = chosen.lang;
+        } else {
+          utterance.lang = 'en-US';
+        }
+        utterance.rate = 1.02;
+        utterance.onstart = () => setRobotState('speaking');
+        utterance.onend = () => setRobotState('idle');
+        utterance.onerror = () => setRobotState('idle');
+        synth.speak(utterance);
+        if (synth.paused) synth.resume();
+      } catch {
+        setRobotState('idle');
+      }
     },
     [voiceEnabled]
   );

@@ -17,9 +17,9 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:dayshield-demo-lecture-001@dayshield.local
-DTSTAMP:20261202T013722Z
-DTSTART;TZID=Asia/Kolkata:20261202T080000
-DTEND;TZID=Asia/Kolkata:20261202T090000
+DTSTAMP:20261202T034320Z
+DTSTART;TZID=Asia/Kolkata:20261202T100000
+DTEND;TZID=Asia/Kolkata:20261202T110000
 SUMMARY:College Lecture: Distributed Systems [Demo]
 LOCATION:Demo Venue: MSRIT Lecture Hall Complex\, Bengaluru (replace with your destination)
 DESCRIPTION:DayShield Test Event 1 (Fixed Lecture). Note: Calendar provides event context only\; weather & route estimates come from live providers or controlled simulation.
@@ -27,9 +27,9 @@ STATUS:CONFIRMED
 END:VEVENT
 BEGIN:VEVENT
 UID:dayshield-demo-project-002@dayshield.local
-DTSTAMP:20261202T013722Z
-DTSTART;TZID=Asia/Kolkata:20261202T091500
-DTEND;TZID=Asia/Kolkata:20261202T101500
+DTSTAMP:20261202T034320Z
+DTSTART;TZID=Asia/Kolkata:20261202T111500
+DTEND;TZID=Asia/Kolkata:20261202T121500
 SUMMARY:Project Team Meeting [Demo]
 LOCATION:Demo Venue: MSRIT Innovation Lab\, Bengaluru (replace with your destination)
 DESCRIPTION:DayShield Test Event 2 (Physical Meeting). 15-minute travel gap after Lecture to test commute buffer and delay detection.
@@ -37,9 +37,9 @@ STATUS:CONFIRMED
 END:VEVENT
 BEGIN:VEVENT
 UID:dayshield-demo-appointment-003@dayshield.local
-DTSTAMP:20261202T013722Z
-DTSTART;TZID=Asia/Kolkata:20261202T103000
-DTEND;TZID=Asia/Kolkata:20261202T111500
+DTSTAMP:20261202T034320Z
+DTSTART;TZID=Asia/Kolkata:20261202T123000
+DTEND;TZID=Asia/Kolkata:20261202T131500
 SUMMARY:Time-Sensitive Advisor Appointment (15m Buffer Required) [Demo]
 LOCATION:Demo Venue: Campus Admin Block\, Bengaluru (replace with your destination)
 DESCRIPTION:DayShield Test Event 3 (High Priority / Time-Sensitive). Requires a 15-minute arrival buffer. Protected commitment for Recovery Agent testing.
@@ -47,9 +47,9 @@ STATUS:CONFIRMED
 END:VEVENT
 BEGIN:VEVENT
 UID:dayshield-demo-flexible-004@dayshield.local
-DTSTAMP:20261202T013722Z
-DTSTART;TZID=Asia/Kolkata:20261202T130000
-DTEND;TZID=Asia/Kolkata:20261202T143000
+DTSTAMP:20261202T034320Z
+DTSTART;TZID=Asia/Kolkata:20261202T150000
+DTEND;TZID=Asia/Kolkata:20261202T163000
 SUMMARY:Flexible Project Work Block [Demo - Reschedulable]
 LOCATION:Demo Venue: Study / Co-Working Space (replace with your destination)
 DESCRIPTION:DayShield Test Event 4 (Flexible Task). Can be rescheduled by the Recovery Agent into a conflict-free slot.
@@ -57,9 +57,9 @@ STATUS:CONFIRMED
 END:VEVENT
 BEGIN:VEVENT
 UID:dayshield-demo-review-005@dayshield.local
-DTSTAMP:20261202T013722Z
-DTSTART;TZID=Asia/Kolkata:20261202T141500
-DTEND;TZID=Asia/Kolkata:20261202T151500
+DTSTAMP:20261202T034320Z
+DTSTART;TZID=Asia/Kolkata:20261202T161500
+DTEND;TZID=Asia/Kolkata:20261202T171500
 SUMMARY:Mentor & Client Review Sync [Demo]
 LOCATION:Demo Venue: Conference Room B / Google Meet (replace with your destination)
 DESCRIPTION:DayShield Test Event 5 (Subsequent Meeting). Intentionally overlaps the Flexible Project Work Block by 15 minutes to test conflict + recovery planning.

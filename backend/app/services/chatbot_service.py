@@ -53,13 +53,18 @@ async def transcribe_audio(req: TranscribeRequest) -> dict[str, Any]:
         from google.genai import types
 
         audio_bytes = base64.b64decode(req.audio_base64)
+        clean_mime = (req.mime_type or "audio/webm").split(";")[0].strip() or "audio/webm"
         client = genai.Client(api_key=api_key)
         resp = client.models.generate_content(
             model=settings.gemini_model,
             contents=[
-                types.Part.from_bytes(data=audio_bytes, mime_type=req.mime_type),
+                types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime),
                 "Transcribe the user's spoken request into plain text only. Do not add commentary.",
             ],
+            config=types.GenerateContentConfig(
+                temperature=0.0,
+                max_output_tokens=160,
+            ),
         )
         transcript = (resp.text or "").strip()
         return {"ok": bool(transcript), "transcript": transcript}

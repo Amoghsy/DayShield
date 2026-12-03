@@ -530,6 +530,16 @@ export const AnalysisDetailPage: React.FC = () => {
                         <pre className="whitespace-pre-wrap break-all overflow-x-auto text-label-mono-sm">
                           {JSON.stringify(act.execution_result, null, 2)}
                         </pre>
+                        {typeof act.execution_result.wa_me_link === 'string' && (
+                          <a
+                            href={act.execution_result.wa_me_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-2 px-space-md py-1.5 rounded-lg bg-tertiary text-on-tertiary font-label-mono-sm text-label-mono-sm font-semibold hover:brightness-110"
+                          >
+                            Open in WhatsApp (wa.me) →
+                          </a>
+                        )}
                       </div>
                     )}
                 </div>

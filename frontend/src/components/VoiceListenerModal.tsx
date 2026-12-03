@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from '../lib/apiClient';
+import { dayShieldApi } from '../lib/dayShieldApi';
 
 interface VoiceListenerModalProps {
   isOpen: boolean;
@@ -44,7 +46,7 @@ interface BrowserSpeechWindow extends Window {
   webkitSpeechRecognition?: SpeechRecognitionCtor;
 }
 
-type ListenPhase = 'listening' | 'captured' | 'unsupported' | 'error';
+type ListenPhase = 'listening' | 'transcribing' | 'captured' | 'unsupported' | 'error';
 
 const SEND_COMMAND_REGEX = /[\s,]*\bsend[\s.,!?]*$/i;
 
@@ -69,12 +71,42 @@ export const VoiceListenerModal: React.FC<VoiceListenerModalProps> = ({
   const [statusNote, setStatusNote] = useState('Waiting to hear what you say...');
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const vadTimerRef = useRef<number | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
   const finalTextRef = useRef('');
   const hasSubmittedRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const onSubmitRef = useRef(onSubmitTranscript);
   onSubmitRef.current = onSubmitTranscript;
+
+  const stopFallbackStream = useCallback(() => {
+    if (vadTimerRef.current !== null) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.onstop = null;
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore stop error
+      }
+    }
+    mediaRecorderRef.current = null;
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    audioChunksRef.current = [];
+  }, []);
 
   const stopRecognition = useCallback(() => {
     if (recognitionRef.current) {
@@ -89,7 +121,142 @@ export const VoiceListenerModal: React.FC<VoiceListenerModalProps> = ({
       }
       recognitionRef.current = null;
     }
-  }, []);
+    stopFallbackStream();
+  }, [stopFallbackStream]);
+
+  const startFallbackRecording = useCallback(async () => {
+    stopFallbackStream();
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setPhase('unsupported');
+      setStatusNote(
+        'Browser speech recognition hit a network error and mic recording is unavailable. Type below.'
+      );
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      const recorder = mime
+        ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 })
+        : new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+      mediaRecorderRef.current = recorder;
+
+      // Silence auto-stop (VAD): stop automatically ~1.3s after user finishes speaking
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioContextRef.current = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+          const buf = new Uint8Array(analyser.fftSize);
+          let hasSpoken = false;
+          let lastSpeechAt = Date.now();
+          vadTimerRef.current = window.setInterval(() => {
+            if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return;
+            analyser.getByteTimeDomainData(buf);
+            let maxDev = 0;
+            for (let i = 0; i < buf.length; i += 1) {
+              const dev = Math.abs(buf[i] - 128) / 128;
+              if (dev > maxDev) maxDev = dev;
+            }
+            if (maxDev > 0.03) {
+              hasSpoken = true;
+              lastSpeechAt = Date.now();
+            } else if (hasSpoken && Date.now() - lastSpeechAt > 1300) {
+              try {
+                mediaRecorderRef.current.stop();
+              } catch {
+                // Ignore stop error
+              }
+            }
+          }, 150);
+        }
+      } catch {
+        // Ignore AudioContext errors; user can still click Stop Mic
+      }
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        if (vadTimerRef.current !== null) {
+          window.clearInterval(vadTimerRef.current);
+          vadTimerRef.current = null;
+        }
+        if (audioContextRef.current) {
+          void audioContextRef.current.close().catch(() => {});
+          audioContextRef.current = null;
+        }
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+        mediaRecorderRef.current = null;
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        audioChunksRef.current = [];
+        if (blob.size === 0) {
+          setPhase('captured');
+          setStatusNote("Didn't catch any audio. Click Listen Again or type below.");
+          return;
+        }
+        setPhase('transcribing');
+        setStatusNote('Transcribing your voice via DayShield STT...');
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          try {
+            const b64 = String(reader.result || '').split(',')[1] || '';
+            const cleanMime = (blob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+            const tr = await dayShieldApi.transcribeAudio({
+              audio_base64: b64,
+              mime_type: cleanMime,
+            });
+            if (tr.ok && tr.transcript) {
+              const rawText = tr.transcript.trim();
+              const hasSendCommand = SEND_COMMAND_REGEX.test(rawText);
+              const cleaned = rawText.replace(SEND_COMMAND_REGEX, '').trim();
+              if (hasSendCommand && cleaned && !hasSubmittedRef.current) {
+                hasSubmittedRef.current = true;
+                stopRecognition();
+                onSubmitRef.current(cleaned);
+                onCloseRef.current();
+                return;
+              }
+              finalTextRef.current = cleaned || rawText;
+              setFinalTranscript(cleaned || rawText);
+              setInterimTranscript('');
+              setPhase('captured');
+              setStatusNote('Transcribed your voice message. Ready to send.');
+            } else {
+              setPhase('error');
+              setStatusNote(tr.error || 'Could not transcribe audio. Try typing below.');
+            }
+          } catch (err) {
+            setPhase('error');
+            setStatusNote(
+              err instanceof ApiError
+                ? `Transcription failed: ${err.detail}`
+                : 'Transcription failed. Try typing below.'
+            );
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      recorder.start();
+      setPhase('listening');
+      setStatusNote('Listening... Pause or say "send" when finished.');
+    } catch {
+      setPhase('error');
+      setStatusNote('Microphone access was blocked. Allow mic permission or type below.');
+    }
+  }, [stopFallbackStream]);
 
   const startListening = useCallback(() => {
     stopRecognition();
@@ -108,10 +275,7 @@ export const VoiceListenerModal: React.FC<VoiceListenerModalProps> = ({
     const Recognition = speechWin.SpeechRecognition || speechWin.webkitSpeechRecognition;
 
     if (!Recognition) {
-      setPhase('unsupported');
-      setStatusNote(
-        'Browser speech recognition is not supported here. You can still type your message below.'
-      );
+      void startFallbackRecording();
       return;
     }
 
@@ -178,6 +342,11 @@ export const VoiceListenerModal: React.FC<VoiceListenerModalProps> = ({
           setStatusNote('Microphone access was blocked. Allow mic permission or type below.');
           return;
         }
+        if (event.error === 'network') {
+          stopRecognition();
+          void startFallbackRecording();
+          return;
+        }
         setPhase('error');
         setStatusNote(`Voice capture paused (${event.error}). You can retry or type below.`);
       };
@@ -206,7 +375,7 @@ export const VoiceListenerModal: React.FC<VoiceListenerModalProps> = ({
       setPhase('error');
       setStatusNote('Unable to access microphone right now. You can type your message below.');
     }
-  }, [stopRecognition]);
+  }, [startFallbackRecording, stopRecognition]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -236,6 +405,14 @@ export const VoiceListenerModal: React.FC<VoiceListenerModalProps> = ({
   const isListening = phase === 'listening';
 
   const handleStopAndReview = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopFallbackStream();
+      }
+      return;
+    }
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
